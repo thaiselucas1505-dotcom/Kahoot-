@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Kahoot da Família — 1.000 Perguntas Online</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#46178f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Kahoot Família" />
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: linear-gradient(135deg, #2b0f5e 0%, #46178f 50%, #1d2a73 100%);
+      color: #ffffff;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .k-card {
+      background: rgba(255, 255, 255, 0.97);
+      color: #1f2328;
+      border-radius: 1.25rem;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+    }
+    .k-glass {
+      background: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    .tile-0 { background: #e21b3c; box-shadow: 0 6px 0 #a31029; }
+    .tile-1 { background: #1368ce; box-shadow: 0 6px 0 #0c4891; }
+    .tile-2 { background: #d89e00; box-shadow: 0 6px 0 #9c7200; }
+    .tile-3 { background: #26890c; box-shadow: 0 6px 0 #185c06; }
+    .tile-btn {
+      border-radius: 0.9rem;
+      color: #ffffff;
+      transition: transform 0.08s ease, opacity 0.2s ease, filter 0.2s ease;
+      cursor: pointer;
+    }
+    .tile-btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,0.4); }
+    .tile-btn:disabled { cursor: default; }
+    .tile-dim { opacity: 0.25; filter: grayscale(0.4); }
+    .tile-right { outline: 5px solid #ffffff; transform: scale(1.02); opacity: 1 !important; filter: none !important; }
+    .shape-badge {
+      width: 2.3rem; height: 2.3rem;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.25rem; font-weight: 900;
+      background: rgba(0,0,0,0.18);
+      border-radius: 0.6rem;
+      shrink: 0;
+    }
+    .k-primary {
+      background: #26890c;
+      color: #fff;
+      box-shadow: 0 4px 0 #185c06;
+      transition: transform 0.08s ease;
+    }
+    .k-primary:active { transform: translateY(2px); box-shadow: 0 2px 0 #185c06; }
+    .k-dark {
+      background: #333333;
+      color: #fff;
+      box-shadow: 0 4px 0 #111111;
+    }
+    .k-dark:active { transform: translateY(2px); }
+    .timer-ring {
+      background: #46178f;
+      border: 4px solid rgba(255,255,255,0.3);
+      box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- Top Header -->
+    <header class="px-4 py-3 flex items-center justify-between gap-2" style="background: rgba(0,0,0,0.22);">
+      <button id="btn-home" class="flex items-center gap-2 text-left">
+        <span class="rounded-lg px-2.5 py-1 text-sm font-black tracking-tight bg-white text-[#46178f]">KAHOOT!</span>
+        <span class="text-xs font-bold text-white/90 hidden sm:inline">Família · 1.000 perguntas</span>
+      </button>
+      <div class="flex items-center gap-2">
+        <span id="pin-badge" class="hidden rounded-full px-3 py-1 text-xs font-black bg-white/20">PIN: ------</span>
+        <button id="btn-mute" class="rounded-lg p-2 hover:bg-white/15 transition" title="Som">
+          <i data-lucide="volume-2" class="h-4 w-4" id="mute-icon"></i>
+        </button>
+      </div>
+    </header>
+
+    <main id="main" class="flex-1 w-full max-w-5xl mx-auto p-4 sm:p-6 flex flex-col justify-center"></main>
+  </div>
+
+  <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden rounded-xl px-4 py-2.5 text-xs font-bold bg-black/85 text-white shadow-xl"></div>
+
+  <script>
+    (() => {
+      const QUESTION_BANK = [{"c":"Brasil","q":"Qual é a capital do estado de Acre?","o":["Florianópolis","Porto Alegre","Manaus","Rio Branco"],"a":3},{"c":"Brasil","q":"A cidade de Rio Branco é capital de qual estado brasileiro?","o":["Amapá","Alagoas","Acre","Distrito Federal"],"a":2},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de Acre?","o":["RJ","CE","AC","GO"],"a":2},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de Acre?","o":["Centro-Oeste","Nordeste","Norte","Sudeste"],"a":2},{"c":"Brasil","q":"Qual é a capital do estado de Alagoas?","o":["Maceió","Campo Grande","Goiânia","Natal"],"a":0},{"c":"Brasil","q":"A cidade de Maceió é capital de qual estado brasileiro?","o":["Roraima","Distrito Federal","Rio de Janeiro","Alagoas"],"a":3},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de Alagoas?","o":["RS","MS","AL","PB"],"a":2},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de Alagoas?","o":["Centro-Oeste","Nordeste","Norte","Sudeste"],"a":1},{"c":"Brasil","q":"Qual é a capital do estado de Amapá?","o":["Macapá","São Paulo","Cuiabá","Porto Velho"],"a":0},{"c":"Brasil","q":"A cidade de Macapá é capital de qual estado brasileiro?","o":["Amapá","Distrito Federal","Paraná","Rio Grande do Sul"],"a":0},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de Amapá?","o":["MS","AP","MG","RJ"],"a":1},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de Amapá?","o":["Nordeste","Norte","Centro-Oeste","Sudeste"],"a":1},{"c":"Brasil","q":"Qual é a capital do estado de Amazonas?","o":["Manaus","Belo Horizonte","Natal","Palmas"],"a":0},{"c":"Brasil","q":"A cidade de Manaus é capital de qual estado brasileiro?","o":["Ceará","Maranhão","Pará","Amazonas"],"a":3},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de Amazonas?","o":["PE","TO","RS","AM"],"a":3},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de Amazonas?","o":["Nordeste","Centro-Oeste","Norte","Sudeste"],"a":2},{"c":"Brasil","q":"Qual é a capital do estado de Bahia?","o":["Campo Grande","São Luís","Aracaju","Salvador"],"a":3},{"c":"Brasil","q":"A cidade de Salvador é capital de qual estado brasileiro?","o":["Bahia","Piauí","Paraná","Rondônia"],"a":0},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de Bahia?","o":["RO","RS","MG","BA"],"a":3},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de Bahia?","o":["Sudeste","Nordeste","Centro-Oeste","Norte"],"a":1},{"c":"Brasil","q":"Qual é a capital do estado de Ceará?","o":["Fortaleza","Macapá","Boa Vista","Rio Branco"],"a":0},{"c":"Brasil","q":"A cidade de Fortaleza é capital de qual estado brasileiro?","o":["Bahia","Piauí","Ceará","Distrito Federal"],"a":2},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de Ceará?","o":["RO","MS","CE","PA"],"a":2},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de Ceará?","o":["Centro-Oeste","Sudeste","Nordeste","Norte"],"a":2},{"c":"Brasil","q":"Qual é a capital federal do Brasil?","o":["São Paulo","Brasília","Salvador","Rio de Janeiro"],"a":1},{"c":"Brasil","q":"Qual é a capital do estado de Espírito Santo?","o":["Goiânia","João Pessoa","Macapá","Vitória"],"a":3},{"c":"Brasil","q":"A cidade de Vitória é capital de qual estado brasileiro?","o":["Espírito Santo","Sergipe","Pará","Paraná"],"a":0},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de Espírito Santo?","o":["PA","SC","RR","ES"],"a":3},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de Espírito Santo?","o":["Norte","Centro-Oeste","Sudeste","Nordeste"],"a":2},{"c":"Brasil","q":"Qual é a capital do estado de Goiás?","o":["Rio de Janeiro","Recife","Curitiba","Goiânia"],"a":3},{"c":"Brasil","q":"A cidade de Goiânia é capital de qual estado brasileiro?","o":["Rio de Janeiro","Goiás","Minas Gerais","Amazonas"],"a":1},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de Goiás?","o":["RR","RO","MT","GO"],"a":3},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de Goiás?","o":["Norte","Nordeste","Sudeste","Centro-Oeste"],"a":3},{"c":"Brasil","q":"Qual é a capital do estado de Maranhão?","o":["Recife","São Luís","Salvador","Goiânia"],"a":1},{"c":"Brasil","q":"A cidade de São Luís é capital de qual estado brasileiro?","o":["Maranhão","Piauí","Tocantins","Rondônia"],"a":0},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de Maranhão?","o":["RN","RR","MA","DF"],"a":2},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de Maranhão?","o":["Centro-Oeste","Nordeste","Norte","Sudeste"],"a":1},{"c":"Brasil","q":"Qual é a capital do estado de Mato Grosso?","o":["Rio Branco","São Paulo","Salvador","Cuiabá"],"a":3},{"c":"Brasil","q":"A cidade de Cuiabá é capital de qual estado brasileiro?","o":["Piauí","Bahia","Roraima","Mato Grosso"],"a":3},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de Mato Grosso?","o":["MS","AL","MT","SE"],"a":2},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de Mato Grosso?","o":["Nordeste","Centro-Oeste","Sudeste","Norte"],"a":1},{"c":"Brasil","q":"Qual é a capital do estado de Mato Grosso do Sul?","o":["Florianópolis","Cuiabá","Fortaleza","Campo Grande"],"a":3},{"c":"Brasil","q":"A cidade de Campo Grande é capital de qual estado brasileiro?","o":["Maranhão","Distrito Federal","Mato Grosso do Sul","Paraíba"],"a":2},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de Mato Grosso do Sul?","o":["MS","MG","PE","RS"],"a":0},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de Mato Grosso do Sul?","o":["Nordeste","Norte","Sudeste","Centro-Oeste"],"a":3},{"c":"Brasil","q":"Qual é a capital do estado de Minas Gerais?","o":["Cuiabá","Campo Grande","Belo Horizonte","Florianópolis"],"a":2},{"c":"Brasil","q":"A cidade de Belo Horizonte é capital de qual estado brasileiro?","o":["Acre","Minas Gerais","Piauí","Pernambuco"],"a":1},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de Minas Gerais?","o":["MA","PE","MG","SC"],"a":2},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de Minas Gerais?","o":["Norte","Sudeste","Nordeste","Centro-Oeste"],"a":1},{"c":"Brasil","q":"Qual é a capital do estado de Pará?","o":["Belém","São Luís","Natal","Rio de Janeiro"],"a":0},{"c":"Brasil","q":"A cidade de Belém é capital de qual estado brasileiro?","o":["Rondônia","Paraíba","Distrito Federal","Pará"],"a":3},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de Pará?","o":["ES","PA","SE","DF"],"a":1},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de Pará?","o":["Norte","Centro-Oeste","Nordeste","Sudeste"],"a":0},{"c":"Brasil","q":"Qual é a capital do estado de Paraíba?","o":["Vitória","Salvador","João Pessoa","Porto Alegre"],"a":2},{"c":"Brasil","q":"A cidade de João Pessoa é capital de qual estado brasileiro?","o":["Paraíba","Amazonas","Bahia","Sergipe"],"a":0},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de Paraíba?","o":["PB","SC","PR","CE"],"a":0},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de Paraíba?","o":["Sudeste","Norte","Centro-Oeste","Nordeste"],"a":3},{"c":"Brasil","q":"Qual é a capital do estado de Paraná?","o":["Cuiabá","Curitiba","Goiânia","Vitória"],"a":1},{"c":"Brasil","q":"A cidade de Curitiba é capital de qual estado brasileiro?","o":["Amapá","Paraná","Pará","Sergipe"],"a":1},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de Paraná?","o":["RJ","PR","MG","SP"],"a":1},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de Paraná?","o":["Sul","Centro-Oeste","Norte","Nordeste"],"a":0},{"c":"Brasil","q":"Qual é a capital do estado de Pernambuco?","o":["Belo Horizonte","Cuiabá","Rio Branco","Recife"],"a":3},{"c":"Brasil","q":"A cidade de Recife é capital de qual estado brasileiro?","o":["Pernambuco","Rio Grande do Sul","Pará","Amapá"],"a":0},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de Pernambuco?","o":["SP","MG","MT","PE"],"a":3},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de Pernambuco?","o":["Norte","Sudeste","Centro-Oeste","Nordeste"],"a":3},{"c":"Brasil","q":"Qual é a capital do estado de Piauí?","o":["São Paulo","Vitória","Rio Branco","Teresina"],"a":3},{"c":"Brasil","q":"A cidade de Teresina é capital de qual estado brasileiro?","o":["Paraíba","Goiás","Roraima","Piauí"],"a":3},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de Piauí?","o":["MA","PI","RO","RJ"],"a":1},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de Piauí?","o":["Sudeste","Centro-Oeste","Norte","Nordeste"],"a":3},{"c":"Brasil","q":"Qual é a capital do estado de Rio de Janeiro?","o":["Rio de Janeiro","Campo Grande","Porto Velho","Macapá"],"a":0},{"c":"Brasil","q":"A cidade de Rio de Janeiro é capital de qual estado brasileiro?","o":["Rio de Janeiro","Bahia","Roraima","Pará"],"a":0},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de Rio de Janeiro?","o":["AP","ES","MT","RJ"],"a":3},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de Rio de Janeiro?","o":["Nordeste","Sudeste","Centro-Oeste","Norte"],"a":1},{"c":"Brasil","q":"Qual é a capital do estado de Rio Grande do Norte?","o":["Goiânia","Aracaju","Natal","Campo Grande"],"a":2},{"c":"Brasil","q":"A cidade de Natal é capital de qual estado brasileiro?","o":["Pará","Paraná","Santa Catarina","Rio Grande do Norte"],"a":3},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de Rio Grande do Norte?","o":["RN","ES","MG","RR"],"a":0},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de Rio Grande do Norte?","o":["Nordeste","Norte","Sudeste","Centro-Oeste"],"a":0},{"c":"Brasil","q":"Qual é a capital do estado de Rio Grande do Sul?","o":["São Luís","Palmas","Porto Alegre","Goiânia"],"a":2},{"c":"Brasil","q":"A cidade de Porto Alegre é capital de qual estado brasileiro?","o":["Rio de Janeiro","Goiás","Rio Grande do Sul","Santa Catarina"],"a":2},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de Rio Grande do Sul?","o":["AC","RR","RS","PI"],"a":2},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de Rio Grande do Sul?","o":["Sul","Centro-Oeste","Norte","Nordeste"],"a":0},{"c":"Brasil","q":"Qual é a capital do estado de Rondônia?","o":["João Pessoa","Fortaleza","Cuiabá","Porto Velho"],"a":3},{"c":"Brasil","q":"A cidade de Porto Velho é capital de qual estado brasileiro?","o":["Rondônia","Tocantins","Bahia","Rio de Janeiro"],"a":0},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de Rondônia?","o":["RJ","RO","PA","MA"],"a":1},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de Rondônia?","o":["Sudeste","Centro-Oeste","Norte","Nordeste"],"a":2},{"c":"Brasil","q":"Qual é a capital do estado de Roraima?","o":["Boa Vista","Macapá","Fortaleza","Teresina"],"a":0},{"c":"Brasil","q":"A cidade de Boa Vista é capital de qual estado brasileiro?","o":["Paraíba","Rondônia","Amapá","Roraima"],"a":3},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de Roraima?","o":["BA","RS","RR","GO"],"a":2},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de Roraima?","o":["Norte","Nordeste","Sudeste","Centro-Oeste"],"a":0},{"c":"Brasil","q":"Qual é a capital do estado de Santa Catarina?","o":["Goiânia","Teresina","Florianópolis","Recife"],"a":2},{"c":"Brasil","q":"A cidade de Florianópolis é capital de qual estado brasileiro?","o":["Santa Catarina","Espírito Santo","Rondônia","Rio de Janeiro"],"a":0},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de Santa Catarina?","o":["RJ","SC","GO","CE"],"a":1},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de Santa Catarina?","o":["Sul","Nordeste","Centro-Oeste","Norte"],"a":0},{"c":"Brasil","q":"Qual é a capital do estado de São Paulo?","o":["São Luís","São Paulo","Boa Vista","Curitiba"],"a":1},{"c":"Brasil","q":"A cidade de São Paulo é capital de qual estado brasileiro?","o":["São Paulo","Minas Gerais","Acre","Pernambuco"],"a":0},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de São Paulo?","o":["RS","PB","SP","AL"],"a":2},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de São Paulo?","o":["Centro-Oeste","Sudeste","Nordeste","Norte"],"a":1},{"c":"Brasil","q":"Qual é a capital do estado de Sergipe?","o":["Aracaju","Teresina","Rio Branco","São Luís"],"a":0},{"c":"Brasil","q":"A cidade de Aracaju é capital de qual estado brasileiro?","o":["Pernambuco","Roraima","Sergipe","Goiás"],"a":2},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de Sergipe?","o":["GO","AP","SE","SP"],"a":2},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de Sergipe?","o":["Nordeste","Centro-Oeste","Norte","Sudeste"],"a":0},{"c":"Brasil","q":"Qual é a capital do estado de Tocantins?","o":["São Paulo","Palmas","Belo Horizonte","Teresina"],"a":1},{"c":"Brasil","q":"A cidade de Palmas é capital de qual estado brasileiro?","o":["Tocantins","Paraná","Santa Catarina","Mato Grosso"],"a":0},{"c":"Brasil","q":"Qual é a sigla (UF) do estado de Tocantins?","o":["TO","PB","AM","PE"],"a":0},{"c":"Brasil","q":"Em qual região do Brasil fica o estado de Tocantins?","o":["Nordeste","Norte","Centro-Oeste","Sudeste"],"a":1},{"c":"Geografia","q":"Qual é a capital de Argentina?","o":["Pequim","Praia","Buenos Aires","Vilnius"],"a":2},{"c":"Geografia","q":"Buenos Aires é a capital de qual país?","o":["Argentina","Sérvia","Iraque","Cuba"],"a":0},{"c":"Geografia","q":"Em qual continente fica Argentina?","o":["Europa","Ásia","América do Sul","América do Norte"],"a":2},{"c":"Geografia","q":"Qual é a moeda oficial de Argentina?","o":["Peso argentino","Rublo russo","Birr","Rupia indonésia"],"a":0},{"c":"Geografia","q":"Qual é a capital de Bolívia?","o":["Sucre","Riga","Pretória","Helsinque"],"a":0},{"c":"Geografia","q":"Sucre é a capital de qual país?","o":["Bélgica","Egito","Bolívia","Ucrânia"],"a":2},{"c":"Geografia","q":"Em qual continente fica Bolívia?","o":["América do Norte","Ásia","América do Sul","Europa"],"a":2},{"c":"Geografia","q":"Qual é a moeda oficial de Bolívia?","o":["Tugrik","Boliviano","Dinar sérvio","Peso chileno"],"a":1},{"c":"Geografia","q":"Qual é a capital de Chile?","o":["Zagreb","Bratislava","Santiago","Assunção"],"a":2},{"c":"Geografia","q":"Santiago é a capital de qual país?","o":["Guatemala","Senegal","Chile","Paquistão"],"a":2},{"c":"Geografia","q":"Em qual continente fica Chile?","o":["América do Sul","Ásia","Europa","América do Norte"],"a":0},{"c":"Geografia","q":"Qual é a moeda oficial de Chile?","o":["Peso chileno","Tenge","Lev","Dong"],"a":0},{"c":"Geografia","q":"Qual é a capital de Colômbia?","o":["Bogotá","Kingston","Vilnius","Praga"],"a":0},{"c":"Geografia","q":"Bogotá é a capital de qual país?","o":["Colômbia","Singapura","Eslovênia","Panamá"],"a":0},{"c":"Geografia","q":"Em qual continente fica Colômbia?","o":["Europa","América do Sul","Ásia","América do Norte"],"a":1},{"c":"Geografia","q":"Qual é a moeda oficial de Colômbia?","o":["Rial iraniano","Bolívar","Dólar fijiano","Peso colombiano"],"a":3},{"c":"Geografia","q":"Qual é a capital de Equador?","o":["Bratislava","Dacar","Nova Délhi","Quito"],"a":3},{"c":"Geografia","q":"Quito é a capital de qual país?","o":["Guatemala","Nova Zelândia","Romênia","Equador"],"a":3},{"c":"Geografia","q":"Em qual continente fica Equador?","o":["América do Sul","Ásia","Europa","América do Norte"],"a":0},{"c":"Geografia","q":"Qual é a capital de Paraguai?","o":["Cidade do Panamá","Londres","Tallinn","Assunção"],"a":3},{"c":"Geografia","q":"Assunção é a capital de qual país?","o":["Venezuela","Moçambique","Panamá","Paraguai"],"a":3},{"c":"Geografia","q":"Em qual continente fica Paraguai?","o":["América do Norte","América do Sul","Europa","Ásia"],"a":1},{"c":"Geografia","q":"Qual é a moeda oficial de Paraguai?","o":["Rupia indiana","Iene","Guarani","Hryvnia"],"a":2},{"c":"Geografia","q":"Qual é a capital de Peru?","o":["Copenhague","Sófia","Lima","Belgrado"],"a":2},{"c":"Geografia","q":"Lima é a capital de qual país?","o":["Peru","Áustria","Eslovênia","Gana"],"a":0},{"c":"Geografia","q":"Em qual continente fica Peru?","o":["Ásia","América do Sul","América do Norte","Europa"],"a":1},{"c":"Geografia","q":"Qual é a moeda oficial de Peru?","o":["Lev","Libra egípcia","Dólar australiano","Sol"],"a":3},{"c":"Geografia","q":"Qual é a capital de Uruguai?","o":["San José","Singapura","Montevidéu","Riga"],"a":2},{"c":"Geografia","q":"Montevidéu é a capital de qual país?","o":["Coreia do Norte","Polônia","Jamaica","Uruguai"],"a":3},{"c":"Geografia","q":"Em qual continente fica Uruguai?","o":["Europa","América do Norte","Ásia","América do Sul"],"a":3},{"c":"Geografia","q":"Qual é a moeda oficial de Uruguai?","o":["Złoty","Escudo cabo-verdiano","Peso filipino","Peso uruguaio"],"a":3},{"c":"Geografia","q":"Qual é a capital de Venezuela?","o":["Cairo","Katmandu","Caracas","Hanói"],"a":2},{"c":"Geografia","q":"Caracas é a capital de qual país?","o":["Noruega","Venezuela","Lituânia","Canadá"],"a":1},{"c":"Geografia","q":"Em qual continente fica Venezuela?","o":["América do Sul","América do Norte","Ásia","Europa"],"a":0},{"c":"Geografia","q":"Qual é a moeda oficial de Venezuela?","o":["Bolívar","Złoty","Dinar tunisiano","Dinar iraquiano"],"a":0},{"c":"Geografia","q":"Qual é a capital de Estados Unidos?","o":["Buenos Aires","Tóquio","Washington, D.C.","San José"],"a":2},{"c":"Geografia","q":"Washington, D.C. é a capital de qual país?","o":["Iraque","Chile","Paraguai","Estados Unidos"],"a":3},{"c":"Geografia","q":"Em qual continente fica Estados Unidos?","o":["Ásia","América do Sul","América do Norte","Europa"],"a":2},{"c":"Geografia","q":"Qual é a capital de Canadá?","o":["Cidade do México","Valeta","Ottawa","Islamabad"],"a":2},{"c":"Geografia","q":"Ottawa é a capital de qual país?","o":["Estados Unidos","Canadá","Etiópia","Alemanha"],"a":1},{"c":"Geografia","q":"Em qual continente fica Canadá?","o":["Ásia","América do Norte","Europa","América do Sul"],"a":1},{"c":"Geografia","q":"Qual é a moeda oficial de Canadá?","o":["Peso chileno","Dólar canadense","Leu romeno","Rublo russo"],"a":1},{"c":"Geografia","q":"Qual é a capital de México?","o":["Nairóbi","Cidade do México","Nova Délhi","Washington, D.C."],"a":1},{"c":"Geografia","q":"Cidade do México é a capital de qual país?","o":["Israel","Eslovênia","Fiji","México"],"a":3},{"c":"Geografia","q":"Em qual continente fica México?","o":["Europa","América do Sul","Ásia","América do Norte"],"a":3},{"c":"Geografia","q":"Qual é a moeda oficial de México?","o":["Rupia nepalesa","Dinar argelino","Dinar iraquiano","Peso mexicano"],"a":3},{"c":"Geografia","q":"Qual é a capital de Cuba?","o":["Havana","Pequim","Camberra","Caracas"],"a":0},{"c":"Geografia","q":"Havana é a capital de qual país?","o":["Estônia","Cuba","Chipre","Eslovênia"],"a":1},{"c":"Geografia","q":"Qual é a moeda oficial de Cuba?","o":["Tenge","Coroa islandesa","Peso cubano","Dólar canadense"],"a":2},{"c":"Geografia","q":"Qual é a capital de Jamaica?","o":["Paris","Washington, D.C.","Kingston","Reykjavík"],"a":2},{"c":"Geografia","q":"Kingston é a capital de qual país?","o":["Irlanda","Malta","Jamaica","Bulgária"],"a":2},{"c":"Geografia","q":"Qual é a moeda oficial de Jamaica?","o":["Quetzal","Libra egípcia","Dólar jamaicano","Złoty"],"a":2},{"c":"Geografia","q":"Qual é a capital de Panamá?","o":["Bratislava","Cidade do Panamá","Atenas","Lima"],"a":1},{"c":"Geografia","q":"Cidade do Panamá é a capital de qual país?","o":["México","Iraque","Panamá","Polônia"],"a":2},{"c":"Geografia","q":"Qual é a moeda oficial de Panamá?","o":["Balboa","Dram","Coroa dinamarquesa","Cedi"],"a":0},{"c":"Geografia","q":"Qual é a capital de Costa Rica?","o":["Baku","Buenos Aires","Jerusalém","San José"],"a":3},{"c":"Geografia","q":"San José é a capital de qual país?","o":["Ucrânia","Hungria","Peru","Costa Rica"],"a":3},{"c":"Geografia","q":"Qual é a moeda oficial de Costa Rica?","o":["Kwanza","Dólar canadense","Colón","Manat"],"a":2},{"c":"Geografia","q":"Qual é a capital de Guatemala?","o":["Assunção","Jacarta","Rabat","Cidade da Guatemala"],"a":3},{"c":"Geografia","q":"Cidade da Guatemala é a capital de qual país?","o":["Índia","Paraguai","Guatemala","Portugal"],"a":2},{"c":"Geografia","q":"Qual é a moeda oficial de Guatemala?","o":["Rand","Quetzal","Lari","Manat"],"a":1},{"c":"Geografia","q":"Qual é a capital de Portugal?","o":["Lisboa","Amsterdã","Bratislava","Helsinque"],"a":0},{"c":"Geografia","q":"Lisboa é a capital de qual país?","o":["Irlanda","Malta","Portugal","Nigéria"],"a":2},{"c":"Geografia","q":"Em qual continente fica Portugal?","o":["Europa","América do Sul","Ásia","América do Norte"],"a":0},{"c":"Geografia","q":"Qual é a capital de Espanha?","o":["Moscou","Madri","Yerevan","Jerusalém"],"a":1},{"c":"Geografia","q":"Madri é a capital de qual país?","o":["Estados Unidos","Letônia","Sérvia","Espanha"],"a":3},{"c":"Geografia","q":"Em qual continente fica Espanha?","o":["Europa","Ásia","América do Norte","América do Sul"],"a":0},{"c":"Geografia","q":"Qual é a capital de França?","o":["Paris","Wellington","Jacarta","Islamabad"],"a":0},{"c":"Geografia","q":"Paris é a capital de qual país?","o":["Eslovênia","Turquia","Filipinas","França"],"a":3},{"c":"Geografia","q":"Em qual continente fica França?","o":["América do Norte","América do Sul","Europa","Ásia"],"a":2},{"c":"Geografia","q":"Qual é a capital de Itália?","o":["Valeta","Roma","Bruxelas","Túnis"],"a":1},{"c":"Geografia","q":"Roma é a capital de qual país?","o":["Islândia","Senegal","Itália","Gana"],"a":2},{"c":"Geografia","q":"Em qual continente fica Itália?","o":["América do Norte","América do Sul","Europa","Ásia"],"a":2},{"c":"Geografia","q":"Qual é a capital de Alemanha?","o":["Suva","Berlim","Acra","Bangkok"],"a":1},{"c":"Geografia","q":"Berlim é a capital de qual país?","o":["Turquia","Eslováquia","Alemanha","Guatemala"],"a":2},{"c":"Geografia","q":"Em qual continente fica Alemanha?","o":["América do Sul","América do Norte","Ásia","Europa"],"a":3},{"c":"Geografia","q":"Qual é a capital de Reino Unido?","o":["Roma","Kiev","Londres","Berlim"],"a":2},{"c":"Geografia","q":"Londres é a capital de qual país?","o":["Azerbaijão","Reino Unido","México","Cabo Verde"],"a":1},{"c":"Geografia","q":"Em qual continente fica Reino Unido?","o":["América do Sul","América do Norte","Ásia","Europa"],"a":3},{"c":"Geografia","q":"Qual é a moeda oficial de Reino Unido?","o":["Libra esterlina","Boliviano","Riyal saudita","Franco CFA"],"a":0},{"c":"Geografia","q":"Qual é a capital de Irlanda?","o":["Dublin","Washington, D.C.","Montevidéu","Valeta"],"a":0},{"c":"Geografia","q":"Dublin é a capital de qual país?","o":["Coreia do Norte","Malásia","Irlanda","Guatemala"],"a":2},{"c":"Geografia","q":"Em qual continente fica Irlanda?","o":["América do Norte","América do Sul","Ásia","Europa"],"a":3},{"c":"Geografia","q":"Qual é a capital de Holanda?","o":["Amsterdã","Baku","Jacarta","Katmandu"],"a":0},{"c":"Geografia","q":"Amsterdã é a capital de qual país?","o":["México","Holanda","Chile","Filipinas"],"a":1},{"c":"Geografia","q":"Em qual continente fica Holanda?","o":["América do Norte","Ásia","América do Sul","Europa"],"a":3},{"c":"Geografia","q":"Qual é a capital de Bélgica?","o":["Bruxelas","Estocolmo","Islamabad","Kuala Lumpur"],"a":0},{"c":"Geografia","q":"Bruxelas é a capital de qual país?","o":["Bélgica","Azerbaijão","Luxemburgo","Bulgária"],"a":0},{"c":"Geografia","q":"Em qual continente fica Bélgica?","o":["América do Sul","América do Norte","Ásia","Europa"],"a":3},{"c":"Geografia","q":"Qual é a capital de Suíça?","o":["Berna","Lisboa","Pequim","Rabat"],"a":0},{"c":"Geografia","q":"Berna é a capital de qual país?","o":["Quênia","Coreia do Sul","Mongólia","Suíça"],"a":3},{"c":"Geografia","q":"Em qual continente fica Suíça?","o":["Ásia","América do Sul","América do Norte","Europa"],"a":3},{"c":"Geografia","q":"Qual é a moeda oficial de Suíça?","o":["Riyal saudita","Tugrik","Xelim queniano","Franco suíço"],"a":3},{"c":"Geografia","q":"Qual é a capital de Áustria?","o":["Viena","Katmandu","Ancara","Riade"],"a":0},{"c":"Geografia","q":"Viena é a capital de qual país?","o":["Áustria","Estônia","Moçambique","Argélia"],"a":0},{"c":"Geografia","q":"Em qual continente fica Áustria?","o":["América do Norte","Ásia","Europa","América do Sul"],"a":2},{"c":"Geografia","q":"Qual é a capital de Polônia?","o":["Varsóvia","Kiev","Camberra","Helsinque"],"a":0},{"c":"Geografia","q":"Varsóvia é a capital de qual país?","o":["Polônia","Espanha","Paraguai","Islândia"],"a":0},{"c":"Geografia","q":"Em qual continente fica Polônia?","o":["Ásia","América do Norte","Europa","América do Sul"],"a":2},{"c":"Geografia","q":"Qual é a moeda oficial de Polônia?","o":["Dinar iraquiano","Xelim queniano","Złoty","Coroa norueguesa"],"a":2},{"c":"Geografia","q":"Qual é a capital de República Tcheca?","o":["Liubliana","Singapura","Rabat","Praga"],"a":3},{"c":"Geografia","q":"Praga é a capital de qual país?","o":["República Tcheca","Filipinas","Reino Unido","Equador"],"a":0},{"c":"Geografia","q":"Em qual continente fica República Tcheca?","o":["Europa","Ásia","América do Norte","América do Sul"],"a":0},{"c":"Geografia","q":"Qual é a moeda oficial de República Tcheca?","o":["Baht","Coroa tcheca","Won norte-coreano","Quetzal"],"a":1},{"c":"Geografia","q":"Qual é a capital de Hungria?","o":["Baku","Budapeste","Londres","Belgrado"],"a":1},{"c":"Geografia","q":"Budapeste é a capital de qual país?","o":["Argentina","Hungria","Indonésia","Suécia"],"a":1},{"c":"Geografia","q":"Em qual continente fica Hungria?","o":["América do Sul","Ásia","América do Norte","Europa"],"a":3},{"c":"Geografia","q":"Qual é a moeda oficial de Hungria?","o":["Won sul-coreano","Złoty","Forint","Yuan"],"a":2},{"c":"Geografia","q":"Qual é a capital de Romênia?","o":["Cairo","Bucareste","Paris","Argel"],"a":1},{"c":"Geografia","q":"Bucareste é a capital de qual país?","o":["Israel","Paquistão","Romênia","Moçambique"],"a":2},{"c":"Geografia","q":"Em qual continente fica Romênia?","o":["América do Sul","América do Norte","Europa","Ásia"],"a":2},{"c":"Geografia","q":"Qual é a moeda oficial de Romênia?","o":["Leu romeno","Bolívar","Lev","Coroa islandesa"],"a":0},{"c":"Geografia","q":"Qual é a capital de Grécia?","o":["Manila","Santiago","Buenos Aires","Atenas"],"a":3},{"c":"Geografia","q":"Atenas é a capital de qual país?","o":["Grécia","Singapura","Finlândia","Equador"],"a":0},{"c":"Geografia","q":"Em qual continente fica Grécia?","o":["América do Norte","América do Sul","Ásia","Europa"],"a":3},{"c":"Geografia","q":"Qual é a capital de Suécia?","o":["Cidade da Guatemala","Varsóvia","Estocolmo","Maputo"],"a":2},{"c":"Geografia","q":"Estocolmo é a capital de qual país?","o":["Coreia do Norte","França","Dinamarca","Suécia"],"a":3},{"c":"Geografia","q":"Em qual continente fica Suécia?","o":["América do Sul","Europa","América do Norte","Ásia"],"a":1},{"c":"Geografia","q":"Qual é a moeda oficial de Suécia?","o":["Coroa sueca","Coroa norueguesa","Rupia indiana","Dinar tunisiano"],"a":0},{"c":"Geografia","q":"Qual é a capital de Noruega?","o":["Oslo","Budapeste","Kiev","Madri"],"a":0},{"c":"Geografia","q":"Oslo é a capital de qual país?","o":["Coreia do Norte","Peru","Noruega","Eslováquia"],"a":2},{"c":"Geografia","q":"Em qual continente fica Noruega?","o":["América do Norte","Ásia","Europa","América do Sul"],"a":2},{"c":"Geografia","q":"Qual é a moeda oficial de Noruega?","o":["Hryvnia","Yuan","Kwanza","Coroa norueguesa"],"a":3},{"c":"Geografia","q":"Qual é a capital de Dinamarca?","o":["Praia","Copenhague","Amsterdã","Cidade do México"],"a":1},{"c":"Geografia","q":"Copenhague é a capital de qual país?","o":["Dinamarca","Bolívia","Ucrânia","China"],"a":0},{"c":"Geografia","q":"Em qual continente fica Dinamarca?","o":["Europa","Ásia","América do Sul","América do Norte"],"a":0},{"c":"Geografia","q":"Qual é a moeda oficial de Dinamarca?","o":["Złoty","Shekel","Coroa dinamarquesa","Peso mexicano"],"a":2},{"c":"Geografia","q":"Qual é a capital de Finlândia?","o":["Singapura","Assunção","Helsinque","Ancara"],"a":2},{"c":"Geografia","q":"Helsinque é a capital de qual país?","o":["Vietnã","Finlândia","República Tcheca","Nova Zelândia"],"a":1},{"c":"Geografia","q":"Em qual continente fica Finlândia?","o":["América do Sul","Ásia","Europa","América do Norte"],"a":2},{"c":"Geografia","q":"Qual é a capital de Islândia?","o":["Dublin","Reykjavík","Túnis","Dacar"],"a":1},{"c":"Geografia","q":"Reykjavík é a capital de qual país?","o":["Islândia","Venezuela","França","Bolívia"],"a":0},{"c":"Geografia","q":"Em qual continente fica Islândia?","o":["América do Norte","América do Sul","Ásia","Europa"],"a":3},{"c":"Geografia","q":"Qual é a moeda oficial de Islândia?","o":["Rupia paquistanesa","Dinar iraquiano","Lira turca","Coroa islandesa"],"a":3},{"c":"Geografia","q":"Qual é a capital de Ucrânia?","o":["Sófia","Kiev","Amsterdã","Budapeste"],"a":1},{"c":"Geografia","q":"Kiev é a capital de qual país?","o":["Luxemburgo","Eslovênia","Canadá","Ucrânia"],"a":3},{"c":"Geografia","q":"Em qual continente fica Ucrânia?","o":["Ásia","América do Norte","América do Sul","Europa"],"a":3},{"c":"Geografia","q":"Qual é a moeda oficial de Ucrânia?","o":["Franco suíço","Hryvnia","Dinar iraquiano","Colón"],"a":1},{"c":"Geografia","q":"Qual é a capital de Rússia?","o":["Moscou","Londres","Ancara","Santiago"],"a":0},{"c":"Geografia","q":"Moscou é a capital de qual país?","o":["Portugal","Rússia","Indonésia","Malta"],"a":1},{"c":"Geografia","q":"Qual é a moeda oficial de Rússia?","o":["Bolívar","Baht","Forint","Rublo russo"],"a":3},{"c":"Geografia","q":"Qual é a capital de Turquia?","o":["Ottawa","Washington, D.C.","Bucareste","Ancara"],"a":3},{"c":"Geografia","q":"Ancara é a capital de qual país?","o":["Noruega","Jamaica","Paquistão","Turquia"],"a":3},{"c":"Geografia","q":"Qual é a moeda oficial de Turquia?","o":["Lira turca","Rupia paquistanesa","Libra esterlina","Sol"],"a":0},{"c":"Geografia","q":"Qual é a capital de Japão?","o":["Oslo","Tóquio","Berlim","Lisboa"],"a":1},{"c":"Geografia","q":"Tóquio é a capital de qual país?","o":["Japão","Nigéria","Croácia","Geórgia"],"a":0},{"c":"Geografia","q":"Em qual continente fica Japão?","o":["Europa","Ásia","América do Sul","América do Norte"],"a":1},{"c":"Geografia","q":"Qual é a moeda oficial de Japão?","o":["Peso cubano","Iene","Sol","Peso argentino"],"a":1},{"c":"Geografia","q":"Qual é a capital de China?","o":["Copenhague","Tóquio","Hanói","Pequim"],"a":3},{"c":"Geografia","q":"Pequim é a capital de qual país?","o":["Suíça","China","Islândia","Arábia Saudita"],"a":1},{"c":"Geografia","q":"Em qual continente fica China?","o":["América do Norte","Ásia","América do Sul","Europa"],"a":1},{"c":"Geografia","q":"Qual é a moeda oficial de China?","o":["Forint","Iene","Rupia indiana","Yuan"],"a":3},{"c":"Geografia","q":"Qual é a capital de Coreia do Sul?","o":["Tallinn","Riga","Nova Délhi","Seul"],"a":3},{"c":"Geografia","q":"Seul é a capital de qual país?","o":["Polônia","Coreia do Sul","Etiópia","Suécia"],"a":1},{"c":"Geografia","q":"Em qual continente fica Coreia do Sul?","o":["América do Norte","América do Sul","Ásia","Europa"],"a":2},{"c":"Geografia","q":"Qual é a moeda oficial de Coreia do Sul?","o":["Won norte-coreano","Won sul-coreano","Franco CFA","Peso uruguaio"],"a":1},{"c":"Geografia","q":"Qual é a capital de Coreia do Norte?","o":["Jerusalém","Pyongyang","Nicósia","Riade"],"a":1},{"c":"Geografia","q":"Pyongyang é a capital de qual país?","o":["Coreia do Norte","Gana","Reino Unido","Angola"],"a":0},{"c":"Geografia","q":"Em qual continente fica Coreia do Norte?","o":["América do Sul","América do Norte","Ásia","Europa"],"a":2},{"c":"Geografia","q":"Qual é a moeda oficial de Coreia do Norte?","o":["Forint","Libra esterlina","Dólar canadense","Won norte-coreano"],"a":3},{"c":"Geografia","q":"Qual é a capital de Índia?","o":["Nova Délhi","Islamabad","Tóquio","Bruxelas"],"a":0},{"c":"Geografia","q":"Nova Délhi é a capital de qual país?","o":["Mongólia","Coreia do Norte","Índia","Panamá"],"a":2},{"c":"Geografia","q":"Em qual continente fica Índia?","o":["América do Sul","Europa","Ásia","América do Norte"],"a":2},{"c":"Geografia","q":"Qual é a moeda oficial de Índia?","o":["Coroa islandesa","Rupia indiana","Kwanza","Dólar de Singapura"],"a":1},{"c":"Geografia","q":"Qual é a capital de Paquistão?","o":["Islamabad","Helsinque","Túnis","Lisboa"],"a":0},{"c":"Geografia","q":"Islamabad é a capital de qual país?","o":["Tunísia","Nepal","Paquistão","Arábia Saudita"],"a":2},{"c":"Geografia","q":"Em qual continente fica Paquistão?","o":["América do Sul","Ásia","América do Norte","Europa"],"a":1},{"c":"Geografia","q":"Qual é a moeda oficial de Paquistão?","o":["Baht","Rupia paquistanesa","Tenge","Won norte-coreano"],"a":1},{"c":"Geografia","q":"Qual é a capital de Tailândia?","o":["Jerusalém","Estocolmo","Bangkok","Pyongyang"],"a":2},{"c":"Geografia","q":"Bangkok é a capital de qual país?","o":["Uruguai","Suíça","Nova Zelândia","Tailândia"],"a":3},{"c":"Geografia","q":"Em qual continente fica Tailândia?","o":["América do Norte","Europa","América do Sul","Ásia"],"a":3},{"c":"Geografia","q":"Qual é a moeda oficial de Tailândia?","o":["Baht","Coroa norueguesa","Naira","Kwanza"],"a":0},{"c":"Geografia","q":"Qual é a capital de Vietnã?","o":["Washington, D.C.","Cidade do México","Belgrado","Hanói"],"a":3},{"c":"Geografia","q":"Hanói é a capital de qual país?","o":["Vietnã","Letônia","Egito","Sérvia"],"a":0},{"c":"Geografia","q":"Em qual continente fica Vietnã?","o":["Ásia","Europa","América do Norte","América do Sul"],"a":0},{"c":"Geografia","q":"Qual é a moeda oficial de Vietnã?","o":["Xelim queniano","Dinar tunisiano","Peso filipino","Dong"],"a":3},{"c":"Geografia","q":"Qual é a capital de Indonésia?","o":["Cidade da Guatemala","Liubliana","Jacarta","Valeta"],"a":2},{"c":"Geografia","q":"Jacarta é a capital de qual país?","o":["Chipre","Indonésia","Rússia","Croácia"],"a":1},{"c":"Geografia","q":"Em qual continente fica Indonésia?","o":["América do Sul","América do Norte","Ásia","Europa"],"a":2},{"c":"Geografia","q":"Qual é a moeda oficial de Indonésia?","o":["Dólar canadense","Guarani","Peso filipino","Rupia indonésia"],"a":3},{"c":"Geografia","q":"Qual é a capital de Filipinas?","o":["Manila","Lisboa","Hanói","Kiev"],"a":0},{"c":"Geografia","q":"Manila é a capital de qual país?","o":["Filipinas","Croácia","Áustria","França"],"a":0},{"c":"Geografia","q":"Em qual continente fica Filipinas?","o":["América do Sul","Europa","Ásia","América do Norte"],"a":2},{"c":"Geografia","q":"Qual é a moeda oficial de Filipinas?","o":["Peso uruguaio","Peso filipino","Rial iraniano","Coroa norueguesa"],"a":1},{"c":"Geografia","q":"Qual é a capital de Malásia?","o":["Kuala Lumpur","Budapeste","Abuja","Jacarta"],"a":0},{"c":"Geografia","q":"Kuala Lumpur é a capital de qual país?","o":["Senegal","Paquistão","Luxemburgo","Malásia"],"a":3},{"c":"Geografia","q":"Em qual continente fica Malásia?","o":["Ásia","América do Sul","Europa","América do Norte"],"a":0},{"c":"Geografia","q":"Qual é a moeda oficial de Malásia?","o":["Ringgit","Peso uruguaio","Rupia indiana","Dólar canadense"],"a":0},{"c":"Geografia","q":"Em qual continente fica Singapura?","o":["América do Sul","Ásia","América do Norte","Europa"],"a":1},{"c":"Geografia","q":"Qual é a moeda oficial de Singapura?","o":["Złoty","Dólar de Singapura","Balboa","Coroa tcheca"],"a":1},{"c":"Geografia","q":"Qual é a capital de Nepal?","o":["San José","Katmandu","Lisboa","Sucre"],"a":1},{"c":"Geografia","q":"Katmandu é a capital de qual país?","o":["Irã","Colômbia","Nepal","China"],"a":2},{"c":"Geografia","q":"Em qual continente fica Nepal?","o":["América do Norte","Ásia","Europa","América do Sul"],"a":1},{"c":"Geografia","q":"Qual é a moeda oficial de Nepal?","o":["Rupia nepalesa","Euro","Metical","Won norte-coreano"],"a":0},{"c":"Geografia","q":"Qual é a capital de Irã?","o":["Paris","Quito","Teerã","Londres"],"a":2},{"c":"Geografia","q":"Teerã é a capital de qual país?","o":["Polônia","Reino Unido","Irã","Angola"],"a":2},{"c":"Geografia","q":"Em qual continente fica Irã?","o":["Ásia","América do Norte","Europa","América do Sul"],"a":0},{"c":"Geografia","q":"Qual é a moeda oficial de Irã?","o":["Coroa norueguesa","Rial iraniano","Dólar de Singapura","Yuan"],"a":1},{"c":"Geografia","q":"Qual é a capital de Iraque?","o":["Bagdá","Tallinn","Buenos Aires","Pequim"],"a":0},{"c":"Geografia","q":"Bagdá é a capital de qual país?","o":["Iraque","República Tcheca","Paraguai","México"],"a":0},{"c":"Geografia","q":"Em qual continente fica Iraque?","o":["América do Sul","Europa","América do Norte","Ásia"],"a":3},{"c":"Geografia","q":"Qual é a moeda oficial de Iraque?","o":["Naira","Dinar iraquiano","Coroa tcheca","Balboa"],"a":1},{"c":"Geografia","q":"Qual é a capital de Arábia Saudita?","o":["Lisboa","Washington, D.C.","Riade","Bruxelas"],"a":2},{"c":"Geografia","q":"Riade é a capital de qual país?","o":["Rússia","Suécia","Arábia Saudita","África do Sul"],"a":2},{"c":"Geografia","q":"Em qual continente fica Arábia Saudita?","o":["Ásia","América do Norte","Europa","América do Sul"],"a":0},{"c":"Geografia","q":"Qual é a moeda oficial de Arábia Saudita?","o":["Xelim queniano","Peso cubano","Riyal saudita","Coroa islandesa"],"a":2},{"c":"Geografia","q":"Qual é a capital de Israel?","o":["San José","Kingston","Lisboa","Jerusalém"],"a":3},{"c":"Geografia","q":"Jerusalém é a capital de qual país?","o":["Chile","Estados Unidos","Venezuela","Israel"],"a":3},{"c":"Geografia","q":"Em qual continente fica Israel?","o":["América do Norte","Ásia","América do Sul","Europa"],"a":1},{"c":"Geografia","q":"Qual é a moeda oficial de Israel?","o":["Shekel","Rublo russo","Dólar canadense","Dólar neozelandês"],"a":0},{"c":"Geografia","q":"Qual é a capital de Egito?","o":["Acra","Cairo","Singapura","Abuja"],"a":1},{"c":"Geografia","q":"Cairo é a capital de qual país?","o":["Índia","Argélia","Vietnã","Egito"],"a":3},{"c":"Geografia","q":"Em qual continente fica Egito?","o":["América do Norte","Europa","América do Sul","África"],"a":3},{"c":"Geografia","q":"Qual é a moeda oficial de Egito?","o":["Peso mexicano","Dinar iraquiano","Tugrik","Libra egípcia"],"a":3},{"c":"Geografia","q":"Qual é a capital de África do Sul?","o":["Budapeste","Nova Délhi","Pretória","Londres"],"a":2},{"c":"Geografia","q":"Pretória é a capital de qual país?","o":["México","Uruguai","África do Sul","Equador"],"a":2},{"c":"Geografia","q":"Em qual continente fica África do Sul?","o":["América do Norte","África","Europa","América do Sul"],"a":1},{"c":"Geografia","q":"Qual é a moeda oficial de África do Sul?","o":["Shekel","Kwanza","Lira turca","Rand"],"a":3},{"c":"Geografia","q":"Qual é a capital de Marrocos?","o":["Tóquio","Roma","Rabat","Lisboa"],"a":2},{"c":"Geografia","q":"Rabat é a capital de qual país?","o":["Marrocos","Malta","Rússia","Vietnã"],"a":0},{"c":"Geografia","q":"Em qual continente fica Marrocos?","o":["Europa","África","América do Norte","América do Sul"],"a":1},{"c":"Geografia","q":"Qual é a moeda oficial de Marrocos?","o":["Franco suíço","Dirham marroquino","Peso chileno","Kwanza"],"a":1},{"c":"Geografia","q":"Qual é a capital de Argélia?","o":["Berna","Estocolmo","Argel","Bucareste"],"a":2},{"c":"Geografia","q":"Argel é a capital de qual país?","o":["Vietnã","Nigéria","Coreia do Norte","Argélia"],"a":3},{"c":"Geografia","q":"Em qual continente fica Argélia?","o":["Europa","América do Norte","América do Sul","África"],"a":3},{"c":"Geografia","q":"Qual é a moeda oficial de Argélia?","o":["Euro","Dinar argelino","Leu romeno","Peso filipino"],"a":1},{"c":"Geografia","q":"Qual é a capital de Tunísia?","o":["Túnis","Bagdá","Berlim","Liubliana"],"a":0},{"c":"Geografia","q":"Túnis é a capital de qual país?","o":["Cuba","Hungria","Ucrânia","Tunísia"],"a":3},{"c":"Geografia","q":"Em qual continente fica Tunísia?","o":["Europa","América do Norte","África","América do Sul"],"a":2},{"c":"Geografia","q":"Qual é a moeda oficial de Tunísia?","o":["Manat","Boliviano","Dinar tunisiano","Rupia indonésia"],"a":2},{"c":"Geografia","q":"Qual é a capital de Nigéria?","o":["Hanói","Abuja","Bangkok","Dublin"],"a":1},{"c":"Geografia","q":"Abuja é a capital de qual país?","o":["Canadá","Nigéria","Letônia","Coreia do Norte"],"a":1},{"c":"Geografia","q":"Em qual continente fica Nigéria?","o":["América do Norte","África","América do Sul","Europa"],"a":1},{"c":"Geografia","q":"Qual é a moeda oficial de Nigéria?","o":["Coroa sueca","Rand","Naira","Dong"],"a":2},{"c":"Geografia","q":"Qual é a capital de Quênia?","o":["Nairóbi","Teerã","Ottawa","Luxemburgo"],"a":0},{"c":"Geografia","q":"Nairóbi é a capital de qual país?","o":["Dinamarca","Quênia","Japão","Gana"],"a":1},{"c":"Geografia","q":"Em qual continente fica Quênia?","o":["América do Sul","Europa","América do Norte","África"],"a":3},{"c":"Geografia","q":"Qual é a moeda oficial de Quênia?","o":["Escudo cabo-verdiano","Xelim queniano","Dinar sérvio","Shekel"],"a":1},{"c":"Geografia","q":"Qual é a capital de Etiópia?","o":["Luxemburgo","Sófia","Adis Abeba","Yerevan"],"a":2},{"c":"Geografia","q":"Adis Abeba é a capital de qual país?","o":["Ucrânia","Etiópia","Rússia","Dinamarca"],"a":1},{"c":"Geografia","q":"Em qual continente fica Etiópia?","o":["América do Norte","África","Europa","América do Sul"],"a":1},{"c":"Geografia","q":"Qual é a moeda oficial de Etiópia?","o":["Dólar fijiano","Bolívar","Rupia nepalesa","Birr"],"a":3},{"c":"Geografia","q":"Qual é a capital de Angola?","o":["Bruxelas","Bucareste","Montevidéu","Luanda"],"a":3},{"c":"Geografia","q":"Luanda é a capital de qual país?","o":["Tailândia","Tunísia","Hungria","Angola"],"a":3},{"c":"Geografia","q":"Em qual continente fica Angola?","o":["América do Sul","América do Norte","África","Europa"],"a":2},{"c":"Geografia","q":"Qual é a moeda oficial de Angola?","o":["Ringgit","Cedi","Kwanza","Shekel"],"a":2},{"c":"Geografia","q":"Qual é a capital de Moçambique?","o":["Varsóvia","Tbilisi","Maputo","Sucre"],"a":2},{"c":"Geografia","q":"Maputo é a capital de qual país?","o":["Angola","Moçambique","Ucrânia","Lituânia"],"a":1},{"c":"Geografia","q":"Em qual continente fica Moçambique?","o":["América do Norte","América do Sul","África","Europa"],"a":2},{"c":"Geografia","q":"Qual é a moeda oficial de Moçambique?","o":["Metical","Rial iraniano","Sol","Dólar jamaicano"],"a":0},{"c":"Geografia","q":"Qual é a capital de Cabo Verde?","o":["Lisboa","Praia","Bogotá","Luxemburgo"],"a":1},{"c":"Geografia","q":"Praia é a capital de qual país?","o":["Marrocos","Luxemburgo","Cabo Verde","Sérvia"],"a":2},{"c":"Geografia","q":"Em qual continente fica Cabo Verde?","o":["África","Europa","América do Norte","América do Sul"],"a":0},{"c":"Geografia","q":"Qual é a moeda oficial de Cabo Verde?","o":["Escudo cabo-verdiano","Birr","Lev","Franco suíço"],"a":0},{"c":"Geografia","q":"Qual é a capital de Senegal?","o":["Rabat","Dacar","Pretória","San José"],"a":1},{"c":"Geografia","q":"Dacar é a capital de qual país?","o":["França","Senegal","Bélgica","Portugal"],"a":1},{"c":"Geografia","q":"Em qual continente fica Senegal?","o":["América do Sul","África","Europa","América do Norte"],"a":1},{"c":"Geografia","q":"Qual é a moeda oficial de Senegal?","o":["Franco CFA","Dirham marroquino","Forint","Rial iraniano"],"a":0},{"c":"Geografia","q":"Qual é a capital de Gana?","o":["Argel","Teerã","Acra","Kuala Lumpur"],"a":2},{"c":"Geografia","q":"Acra é a capital de qual país?","o":["Romênia","Croácia","Polônia","Gana"],"a":3},{"c":"Geografia","q":"Em qual continente fica Gana?","o":["África","Europa","América do Sul","América do Norte"],"a":0},{"c":"Geografia","q":"Qual é a moeda oficial de Gana?","o":["Coroa tcheca","Dólar americano","Peso filipino","Cedi"],"a":3},{"c":"Geografia","q":"Qual é a capital de Austrália?","o":["Cidade da Guatemala","Camberra","Santiago","Viena"],"a":1},{"c":"Geografia","q":"Camberra é a capital de qual país?","o":["Estônia","Austrália","Geórgia","Peru"],"a":1},{"c":"Geografia","q":"Em qual continente fica Austrália?","o":["Europa","Oceania","América do Norte","América do Sul"],"a":1},{"c":"Geografia","q":"Qual é a moeda oficial de Austrália?","o":["Franco CFA","Colón","Peso cubano","Dólar australiano"],"a":3},{"c":"Geografia","q":"Qual é a capital de Nova Zelândia?","o":["Abuja","Kingston","Wellington","Bruxelas"],"a":2},{"c":"Geografia","q":"Wellington é a capital de qual país?","o":["Hungria","Argentina","China","Nova Zelândia"],"a":3},{"c":"Geografia","q":"Em qual continente fica Nova Zelândia?","o":["Oceania","América do Norte","América do Sul","Europa"],"a":0},{"c":"Geografia","q":"Qual é a moeda oficial de Nova Zelândia?","o":["Yuan","Xelim queniano","Colón","Dólar neozelandês"],"a":3},{"c":"Geografia","q":"Qual é a capital de Fiji?","o":["Sucre","Tallinn","Suva","Lisboa"],"a":2},{"c":"Geografia","q":"Suva é a capital de qual país?","o":["Malásia","Egito","Noruega","Fiji"],"a":3},{"c":"Geografia","q":"Em qual continente fica Fiji?","o":["Oceania","América do Sul","América do Norte","Europa"],"a":0},{"c":"Geografia","q":"Qual é a moeda oficial de Fiji?","o":["Dinar argelino","Birr","Dólar fijiano","Dólar neozelandês"],"a":2},{"c":"Geografia","q":"Qual é a capital de Cazaquistão?","o":["Liubliana","Ancara","Estocolmo","Astana"],"a":3},{"c":"Geografia","q":"Astana é a capital de qual país?","o":["Coreia do Norte","Cazaquistão","Argélia","Estônia"],"a":1},{"c":"Geografia","q":"Em qual continente fica Cazaquistão?","o":["Europa","América do Norte","América do Sul","Ásia"],"a":3},{"c":"Geografia","q":"Qual é a moeda oficial de Cazaquistão?","o":["Tenge","Balboa","Franco suíço","Rial iraniano"],"a":0},{"c":"Geografia","q":"Qual é a capital de Mongólia?","o":["Abuja","Cidade do México","Jerusalém","Ulaanbaatar"],"a":3},{"c":"Geografia","q":"Ulaanbaatar é a capital de qual país?","o":["Mongólia","Etiópia","Austrália","Suíça"],"a":0},{"c":"Geografia","q":"Em qual continente fica Mongólia?","o":["América do Sul","América do Norte","Ásia","Europa"],"a":2},{"c":"Geografia","q":"Qual é a moeda oficial de Mongólia?","o":["Dirham marroquino","Cedi","Tugrik","Peso filipino"],"a":2},{"c":"Geografia","q":"Qual é a capital de Geórgia?","o":["Amsterdã","Bruxelas","Baku","Tbilisi"],"a":3},{"c":"Geografia","q":"Tbilisi é a capital de qual país?","o":["Quênia","Geórgia","Mongólia","Estônia"],"a":1},{"c":"Geografia","q":"Qual é a moeda oficial de Geórgia?","o":["Lari","Euro","Libra esterlina","Naira"],"a":0},{"c":"Geografia","q":"Qual é a capital de Armênia?","o":["Jerusalém","Reykjavík","Yerevan","Seul"],"a":2},{"c":"Geografia","q":"Yerevan é a capital de qual país?","o":["Bulgária","Armênia","Luxemburgo","Islândia"],"a":1},{"c":"Geografia","q":"Em qual continente fica Armênia?","o":["Ásia","América do Sul","Europa","América do Norte"],"a":0},{"c":"Geografia","q":"Qual é a moeda oficial de Armênia?","o":["Shekel","Dram","Dinar sérvio","Franco CFA"],"a":1},{"c":"Geografia","q":"Qual é a capital de Azerbaijão?","o":["Helsinque","Atenas","Luxemburgo","Baku"],"a":3},{"c":"Geografia","q":"Baku é a capital de qual país?","o":["Eslováquia","Azerbaijão","Indonésia","Austrália"],"a":1},{"c":"Geografia","q":"Em qual continente fica Azerbaijão?","o":["Europa","América do Sul","América do Norte","Ásia"],"a":3},{"c":"Geografia","q":"Qual é a moeda oficial de Azerbaijão?","o":["Cedi","Manat","Dinar argelino","Peso argentino"],"a":1},{"c":"Geografia","q":"Qual é a capital de Bulgária?","o":["Hanói","Sófia","Assunção","Teerã"],"a":1},{"c":"Geografia","q":"Sófia é a capital de qual país?","o":["Japão","Paraguai","Bulgária","França"],"a":2},{"c":"Geografia","q":"Em qual continente fica Bulgária?","o":["Ásia","América do Norte","Europa","América do Sul"],"a":2},{"c":"Geografia","q":"Qual é a moeda oficial de Bulgária?","o":["Franco CFA","Lev","Coroa sueca","Won sul-coreano"],"a":1},{"c":"Geografia","q":"Qual é a capital de Croácia?","o":["Maputo","Rabat","Zagreb","Sófia"],"a":2},{"c":"Geografia","q":"Zagreb é a capital de qual país?","o":["Panamá","Indonésia","Vietnã","Croácia"],"a":3},{"c":"Geografia","q":"Em qual continente fica Croácia?","o":["América do Sul","Europa","Ásia","América do Norte"],"a":1},{"c":"Geografia","q":"Qual é a capital de Sérvia?","o":["Belgrado","Praia","Berlim","Havana"],"a":0},{"c":"Geografia","q":"Belgrado é a capital de qual país?","o":["Eslováquia","Luxemburgo","Estados Unidos","Sérvia"],"a":3},{"c":"Geografia","q":"Em qual continente fica Sérvia?","o":["Europa","Ásia","América do Sul","América do Norte"],"a":0},{"c":"Geografia","q":"Qual é a moeda oficial de Sérvia?","o":["Forint","Coroa tcheca","Rupia indiana","Dinar sérvio"],"a":3},{"c":"Geografia","q":"Qual é a capital de Eslováquia?","o":["Washington, D.C.","Bratislava","Nicósia","Nova Délhi"],"a":1},{"c":"Geografia","q":"Bratislava é a capital de qual país?","o":["Marrocos","Cabo Verde","Eslováquia","Itália"],"a":2},{"c":"Geografia","q":"Em qual continente fica Eslováquia?","o":["América do Sul","América do Norte","Ásia","Europa"],"a":3},{"c":"Geografia","q":"Qual é a capital de Eslovênia?","o":["Manila","Tbilisi","Liubliana","Suva"],"a":2},{"c":"Geografia","q":"Liubliana é a capital de qual país?","o":["Azerbaijão","Grécia","Polônia","Eslovênia"],"a":3},{"c":"Geografia","q":"Em qual continente fica Eslovênia?","o":["América do Sul","Ásia","Europa","América do Norte"],"a":2},{"c":"Geografia","q":"Qual é a capital de Estônia?","o":["Tallinn","Túnis","Pequim","Astana"],"a":0},{"c":"Geografia","q":"Tallinn é a capital de qual país?","o":["China","Azerbaijão","Estônia","Israel"],"a":2},{"c":"Geografia","q":"Em qual continente fica Estônia?","o":["América do Norte","Ásia","Europa","América do Sul"],"a":2},{"c":"Geografia","q":"Qual é a capital de Letônia?","o":["Copenhague","Islamabad","Lisboa","Riga"],"a":3},{"c":"Geografia","q":"Riga é a capital de qual país?","o":["Portugal","Cabo Verde","Letônia","Dinamarca"],"a":2},{"c":"Geografia","q":"Em qual continente fica Letônia?","o":["América do Sul","Europa","América do Norte","Ásia"],"a":1},{"c":"Geografia","q":"Qual é a capital de Lituânia?","o":["Varsóvia","Vilnius","Manila","Islamabad"],"a":1},{"c":"Geografia","q":"Vilnius é a capital de qual país?","o":["Etiópia","Portugal","Lituânia","Israel"],"a":2},{"c":"Geografia","q":"Em qual continente fica Lituânia?","o":["Ásia","Europa","América do Sul","América do Norte"],"a":1},{"c":"Geografia","q":"Em qual continente fica Luxemburgo?","o":["América do Sul","Ásia","América do Norte","Europa"],"a":3},{"c":"Geografia","q":"Qual é a capital de Malta?","o":["Valeta","Islamabad","Jacarta","Luanda"],"a":0},{"c":"Geografia","q":"Valeta é a capital de qual país?","o":["Paquistão","Malta","Mongólia","Eslovênia"],"a":1},{"c":"Geografia","q":"Em qual continente fica Malta?","o":["América do Norte","Europa","Ásia","América do Sul"],"a":1},{"c":"Geografia","q":"Qual é a capital de Chipre?","o":["Nicósia","Washington, D.C.","Adis Abeba","Praga"],"a":0},{"c":"Geografia","q":"Nicósia é a capital de qual país?","o":["Lituânia","Argélia","Chipre","Panamá"],"a":2},{"c":"Geografia","q":"Em qual continente fica Chipre?","o":["Ásia","América do Norte","Europa","América do Sul"],"a":2},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Hidrogênio?","o":["Mg","Cl","I","H"],"a":3},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'H' corresponde a qual elemento?","o":["Nióbio","Ouro","Hidrogênio","Criptônio"],"a":2},{"c":"Ciências","q":"Qual é o número atômico do Hidrogênio (H)?","o":["3","1","5","7"],"a":1},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Hélio?","o":["Co","P","Ga","He"],"a":3},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'He' corresponde a qual elemento?","o":["Ouro","Hélio","Mercúrio","Paládio"],"a":1},{"c":"Ciências","q":"Qual é o número atômico do Hélio (He)?","o":["2","1","4","6"],"a":0},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Lítio?","o":["Fe","Li","U","Nb"],"a":1},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Li' corresponde a qual elemento?","o":["Cloro","Flúor","Lítio","Zinco"],"a":2},{"c":"Ciências","q":"Qual é o número atômico do Lítio (Li)?","o":["2","7","5","3"],"a":3},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Berílio?","o":["Be","Si","Co","Bi"],"a":0},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Be' corresponde a qual elemento?","o":["Berílio","Ferro","Mercúrio","Bário"],"a":0},{"c":"Ciências","q":"Qual é o número atômico do Berílio (Be)?","o":["4","6","1","3"],"a":0},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Boro?","o":["Ni","W","B","Sb"],"a":2},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'B' corresponde a qual elemento?","o":["Estanho","Boro","Níquel","Telúrio"],"a":1},{"c":"Ciências","q":"Qual é o número atômico do Boro (B)?","o":["4","2","7","5"],"a":3},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Carbono?","o":["C","Au","Ge","Zn"],"a":0},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'C' corresponde a qual elemento?","o":["Tungstênio","Berílio","Carbono","Ouro"],"a":2},{"c":"Ciências","q":"Qual é o número atômico do Carbono (C)?","o":["8","6","5","3"],"a":1},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Nitrogênio?","o":["Li","N","Ra","Fe"],"a":1},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'N' corresponde a qual elemento?","o":["Estrôncio","Nitrogênio","Iodo","Hidrogênio"],"a":1},{"c":"Ciências","q":"Qual é o número atômico do Nitrogênio (N)?","o":["7","6","9","4"],"a":0},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Oxigênio?","o":["Cl","Ba","H","O"],"a":3},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'O' corresponde a qual elemento?","o":["Oxigênio","Irídio","Molibdênio","Xenônio"],"a":0},{"c":"Ciências","q":"Qual é o número atômico do Oxigênio (O)?","o":["7","10","5","8"],"a":3},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Flúor?","o":["Co","Cl","B","F"],"a":3},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'F' corresponde a qual elemento?","o":["Carbono","Flúor","Enxofre","Potássio"],"a":1},{"c":"Ciências","q":"Qual é o número atômico do Flúor (F)?","o":["6","11","9","8"],"a":2},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Neônio?","o":["Ag","Al","Ne","Sr"],"a":2},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Ne' corresponde a qual elemento?","o":["Neônio","Oxigênio","Carbono","Gálio"],"a":0},{"c":"Ciências","q":"Qual é o número atômico do Neônio (Ne)?","o":["10","7","9","12"],"a":0},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Sódio?","o":["Mg","Na","Ag","Cd"],"a":1},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Na' corresponde a qual elemento?","o":["Estanho","Sódio","Níquel","Manganês"],"a":1},{"c":"Ciências","q":"Qual é o número atômico do Sódio (Na)?","o":["8","13","10","11"],"a":3},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Magnésio?","o":["Mg","Co","Pt","N"],"a":0},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Mg' corresponde a qual elemento?","o":["Ferro","Prata","Magnésio","Zinco"],"a":2},{"c":"Ciências","q":"Qual é o número atômico do Magnésio (Mg)?","o":["11","14","12","9"],"a":2},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Alumínio?","o":["S","Os","Cs","Al"],"a":3},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Al' corresponde a qual elemento?","o":["Prata","Alumínio","Paládio","Flúor"],"a":1},{"c":"Ciências","q":"Qual é o número atômico do Alumínio (Al)?","o":["10","12","13","15"],"a":2},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Silício?","o":["Si","Cl","Be","Ir"],"a":0},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Si' corresponde a qual elemento?","o":["Silício","Hélio","Cobre","Manganês"],"a":0},{"c":"Ciências","q":"Qual é o número atômico do Silício (Si)?","o":["14","11","16","13"],"a":0},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Fósforo?","o":["P","As","Sb","Sr"],"a":0},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'P' corresponde a qual elemento?","o":["Fósforo","Plutônio","Boro","Gálio"],"a":0},{"c":"Ciências","q":"Qual é o número atômico do Fósforo (P)?","o":["15","17","12","14"],"a":0},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Enxofre?","o":["Sr","S","I","Pt"],"a":1},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'S' corresponde a qual elemento?","o":["Sódio","Silício","Níquel","Enxofre"],"a":3},{"c":"Ciências","q":"Qual é o número atômico do Enxofre (S)?","o":["15","18","16","13"],"a":2},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Cloro?","o":["S","Ca","P","Cl"],"a":3},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Cl' corresponde a qual elemento?","o":["Cloro","Titânio","Gálio","Nióbio"],"a":0},{"c":"Ciências","q":"Qual é o número atômico do Cloro (Cl)?","o":["17","14","16","19"],"a":0},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Argônio?","o":["Mn","Ar","Kr","Ga"],"a":1},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Ar' corresponde a qual elemento?","o":["Argônio","Iodo","Hidrogênio","Irídio"],"a":0},{"c":"Ciências","q":"Qual é o número atômico do Argônio (Ar)?","o":["20","17","15","18"],"a":3},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Potássio?","o":["K","Te","P","Au"],"a":0},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'K' corresponde a qual elemento?","o":["Potássio","Fósforo","Polônio","Cobalto"],"a":0},{"c":"Ciências","q":"Qual é o número atômico do Potássio (K)?","o":["16","18","19","21"],"a":2},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Cálcio?","o":["F","Ca","K","Mg"],"a":1},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Ca' corresponde a qual elemento?","o":["Neônio","Berílio","Xenônio","Cálcio"],"a":3},{"c":"Ciências","q":"Qual é o número atômico do Cálcio (Ca)?","o":["19","22","20","17"],"a":2},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Titânio?","o":["Si","Cr","Cu","Ti"],"a":3},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Ti' corresponde a qual elemento?","o":["Titânio","Antimônio","Níquel","Argônio"],"a":0},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Cromo?","o":["Cr","S","Sr","Li"],"a":0},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Cr' corresponde a qual elemento?","o":["Sódio","Germânio","Cromo","Titânio"],"a":2},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Manganês?","o":["Mo","Mn","Nb","Be"],"a":1},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Mn' corresponde a qual elemento?","o":["Níquel","Enxofre","Manganês","Telúrio"],"a":2},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Ferro?","o":["C","Fe","Ag","Na"],"a":1},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Fe' corresponde a qual elemento?","o":["Fósforo","Flúor","Prata","Ferro"],"a":3},{"c":"Ciências","q":"Qual é o número atômico do Ferro (Fe)?","o":["23","26","28","25"],"a":1},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Cobalto?","o":["Co","Li","Pd","Cl"],"a":0},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Co' corresponde a qual elemento?","o":["Cobalto","Selênio","Titânio","Bromo"],"a":0},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Níquel?","o":["Xe","Ni","Br","Fe"],"a":1},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Ni' corresponde a qual elemento?","o":["Níquel","Boro","Selênio","Titânio"],"a":0},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Cobre?","o":["Ti","Bi","Ge","Cu"],"a":3},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Cu' corresponde a qual elemento?","o":["Nitrogênio","Prata","Cobre","Alumínio"],"a":2},{"c":"Ciências","q":"Qual é o número atômico do Cobre (Cu)?","o":["31","29","28","26"],"a":1},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Zinco?","o":["Ga","Zn","H","Si"],"a":1},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Zn' corresponde a qual elemento?","o":["Irídio","Argônio","Mercúrio","Zinco"],"a":3},{"c":"Ciências","q":"Qual é o número atômico do Zinco (Zn)?","o":["27","29","30","32"],"a":2},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Arsênio?","o":["As","I","S","Rn"],"a":0},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'As' corresponde a qual elemento?","o":["Arsênio","Zinco","Radônio","Urânio"],"a":0},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Bromo?","o":["Ge","Br","Pd","Mn"],"a":1},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Br' corresponde a qual elemento?","o":["Bário","Silício","Xenônio","Bromo"],"a":3},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Criptônio?","o":["K","Kr","He","Au"],"a":1},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Kr' corresponde a qual elemento?","o":["Bromo","Nitrogênio","Criptônio","Lítio"],"a":2},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Prata?","o":["Si","Ba","Ga","Ag"],"a":3},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Ag' corresponde a qual elemento?","o":["Lítio","Selênio","Prata","Ósmio"],"a":2},{"c":"Ciências","q":"Qual é o número atômico do Prata (Ag)?","o":["49","44","46","47"],"a":3},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Estanho?","o":["Ca","I","Sn","Be"],"a":2},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Sn' corresponde a qual elemento?","o":["Cádmio","Estanho","Ouro","Arsênio"],"a":1},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Iodo?","o":["Ba","Sr","I","Kr"],"a":2},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'I' corresponde a qual elemento?","o":["Alumínio","Prata","Iodo","Césio"],"a":2},{"c":"Ciências","q":"Qual é o número atômico do Iodo (I)?","o":["52","53","50","55"],"a":1},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Xenônio?","o":["Cu","O","Xe","Rn"],"a":2},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Xe' corresponde a qual elemento?","o":["Ósmio","Xenônio","Irídio","Mercúrio"],"a":1},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Césio?","o":["Be","Sr","O","Cs"],"a":3},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Cs' corresponde a qual elemento?","o":["Criptônio","Césio","Hélio","Cromo"],"a":1},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Bário?","o":["Rn","U","Ba","Ge"],"a":2},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Ba' corresponde a qual elemento?","o":["Bismuto","Bromo","Berílio","Bário"],"a":3},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Platina?","o":["P","Pt","Co","Sn"],"a":1},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Pt' corresponde a qual elemento?","o":["Platina","Iodo","Lítio","Enxofre"],"a":0},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Ouro?","o":["Au","Sn","Ar","S"],"a":0},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Au' corresponde a qual elemento?","o":["Carbono","Ouro","Flúor","Radônio"],"a":1},{"c":"Ciências","q":"Qual é o número atômico do Ouro (Au)?","o":["79","78","76","81"],"a":0},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Mercúrio?","o":["Xe","Hg","F","As"],"a":1},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Hg' corresponde a qual elemento?","o":["Sódio","Bário","Bismuto","Mercúrio"],"a":3},{"c":"Ciências","q":"Qual é o número atômico do Mercúrio (Hg)?","o":["80","79","77","82"],"a":0},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Chumbo?","o":["Pd","Sr","Ir","Pb"],"a":3},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Pb' corresponde a qual elemento?","o":["Bário","Ouro","Chumbo","Mercúrio"],"a":2},{"c":"Ciências","q":"Qual é o número atômico do Chumbo (Pb)?","o":["84","79","82","81"],"a":2},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Bismuto?","o":["F","Bi","Kr","Ag"],"a":1},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Bi' corresponde a qual elemento?","o":["Silício","Cádmio","Bismuto","Boro"],"a":2},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Radônio?","o":["Ni","Ti","Se","Rn"],"a":3},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Rn' corresponde a qual elemento?","o":["Molibdênio","Irídio","Lítio","Radônio"],"a":3},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Rádio?","o":["As","Mo","Ni","Ra"],"a":3},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Ra' corresponde a qual elemento?","o":["Rádio","Polônio","Bismuto","Bromo"],"a":0},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Urânio?","o":["He","U","As","Ti"],"a":1},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'U' corresponde a qual elemento?","o":["Urânio","Oxigênio","Tungstênio","Carbono"],"a":0},{"c":"Ciências","q":"Qual é o número atômico do Urânio (U)?","o":["91","89","94","92"],"a":3},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Tungstênio?","o":["W","Rn","Ba","Nb"],"a":0},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'W' corresponde a qual elemento?","o":["Chumbo","Tungstênio","Potássio","Magnésio"],"a":1},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Selênio?","o":["Mo","Au","Ag","Se"],"a":3},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Se' corresponde a qual elemento?","o":["Mercúrio","Chumbo","Césio","Selênio"],"a":3},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Estrôncio?","o":["Rn","Sr","Po","Ba"],"a":1},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Sr' corresponde a qual elemento?","o":["Bromo","Estrôncio","Platina","Ferro"],"a":1},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Cádmio?","o":["F","Cd","Kr","K"],"a":1},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Cd' corresponde a qual elemento?","o":["Cádmio","Nitrogênio","Bário","Selênio"],"a":0},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Antimônio?","o":["I","Sb","Cl","Ba"],"a":1},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Sb' corresponde a qual elemento?","o":["Antimônio","Fósforo","Mercúrio","Molibdênio"],"a":0},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Telúrio?","o":["Cr","Te","Cu","Li"],"a":1},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Te' corresponde a qual elemento?","o":["Cálcio","Germânio","Estanho","Telúrio"],"a":3},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Ósmio?","o":["Os","Cr","Po","Ge"],"a":0},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Os' corresponde a qual elemento?","o":["Bromo","Ósmio","Irídio","Telúrio"],"a":1},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Irídio?","o":["Si","Ir","Ba","Ra"],"a":1},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Ir' corresponde a qual elemento?","o":["Cobalto","Ouro","Bário","Irídio"],"a":3},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Polônio?","o":["Ag","Mo","C","Po"],"a":3},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Po' corresponde a qual elemento?","o":["Polônio","Antimônio","Alumínio","Carbono"],"a":0},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Plutônio?","o":["Ne","Ti","Sb","Pu"],"a":3},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Pu' corresponde a qual elemento?","o":["Nióbio","Tungstênio","Iodo","Plutônio"],"a":3},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Nióbio?","o":["Cd","Nb","He","Ba"],"a":1},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Nb' corresponde a qual elemento?","o":["Nióbio","Argônio","Sódio","Neônio"],"a":0},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Molibdênio?","o":["Ar","Ne","Mo","W"],"a":2},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Mo' corresponde a qual elemento?","o":["Molibdênio","Hélio","Criptônio","Paládio"],"a":0},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Paládio?","o":["Ca","Pd","Cr","Ir"],"a":1},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Pd' corresponde a qual elemento?","o":["Carbono","Irídio","Paládio","Ósmio"],"a":2},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Gálio?","o":["Nb","Ga","Ne","Pd"],"a":1},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Ga' corresponde a qual elemento?","o":["Oxigênio","Gálio","Criptônio","Boro"],"a":1},{"c":"Ciências","q":"Qual é o símbolo químico do elemento Germânio?","o":["Ge","Ir","Ni","W"],"a":0},{"c":"Ciências","q":"Na tabela periódica, o símbolo 'Ge' corresponde a qual elemento?","o":["Germânio","Mercúrio","Enxofre","Césio"],"a":0},{"c":"História","q":"Em que ano os portugueses chegaram ao Brasil?","o":["1822","1530","1500","1492"],"a":2},{"c":"História","q":"Quem proclamou a Independência do Brasil?","o":["Tiradentes","Dom Pedro II","Dom Pedro I","Deodoro da Fonseca"],"a":2},{"c":"História","q":"Em que ano foi proclamada a República no Brasil?","o":["1822","1889","1891","1888"],"a":1},{"c":"História","q":"Qual lei aboliu oficialmente a escravidão no Brasil em 1888?","o":["Lei dos Sexagenários","Lei do Ventre Livre","Lei Áurea","Lei Eusébio de Queirós"],"a":2},{"c":"História","q":"Quem assinou a Lei Áurea?","o":["Dom Pedro II","Dom Pedro I","Princesa Isabel","Maria Quitéria"],"a":2},{"c":"História","q":"Quem foi o primeiro presidente do Brasil?","o":["Deodoro da Fonseca","Getúlio Vargas","Floriano Peixoto","Prudente de Morais"],"a":0},{"c":"História","q":"Em que ano Brasília foi inaugurada?","o":["1956","1958","1964","1960"],"a":3},{"c":"História","q":"Qual presidente construiu Brasília?","o":["João Goulart","Juscelino Kubitschek","Jânio Quadros","Getúlio Vargas"],"a":1},{"c":"História","q":"Em que ano começou a Primeira Guerra Mundial?","o":["1918","1914","1917","1912"],"a":1},{"c":"História","q":"Em que ano terminou a Segunda Guerra Mundial?","o":["1945","1942","1944","1948"],"a":0},{"c":"História","q":"Em que ano caiu o Muro de Berlim?","o":["1989","1985","1991","1994"],"a":0},{"c":"História","q":"Qual civilização antiga construiu as pirâmides de Gizé?","o":["Grega","Maia","Egípcia","Romana"],"a":2},{"c":"História","q":"Qual civilização construiu Machu Picchu?","o":["Inca","Asteca","Egípcia","Maia"],"a":0},{"c":"História","q":"Quem foi o primeiro ser humano a viajar para o espaço?","o":["Yuri Gagarin","Neil Armstrong","Buzz Aldrin","John Glenn"],"a":0},{"c":"História","q":"Em que ano o ser humano pisou na Lua pela primeira vez?","o":["1961","1972","1965","1969"],"a":3},{"c":"História","q":"Qual tratado dividiu as terras entre Portugal e Espanha em 1494?","o":["Tratado de Versalhes","Tratado de Madri","Tratado de Tordesilhas","Tratado de Utrecht"],"a":2},{"c":"História","q":"Em que ano ocorreu a Revolução Francesa?","o":["1799","1815","1776","1789"],"a":3},{"c":"História","q":"Qual cidade foi soterrada pelo vulcão Vesúvio em 79 d.C.?","o":["Cartago","Roma","Atenas","Pompeia"],"a":3},{"c":"História","q":"Quem inventou a imprensa de tipos móveis na Europa?","o":["Leonardo da Vinci","Isaac Newton","Galileu Galilei","Johannes Gutenberg"],"a":3},{"c":"História","q":"Qual império foi governado por Júlio César?","o":["Império/República Romana","Império Persa","Império Otomano","Império Grego"],"a":0},{"c":"História","q":"Em que ano a ONU foi fundada?","o":["1945","1919","1955","1948"],"a":0},{"c":"História","q":"Qual navegante liderou a primeira expedição a dar a volta ao mundo?","o":["Fernão de Magalhães","Vasco da Gama","Cristóvão Colombo","Pedro Álvares Cabral"],"a":0},{"c":"História","q":"Qual país inventou o papel e a pólvora?","o":["Grécia","China","Índia","Egito"],"a":1},{"c":"História","q":"Quem liderou o movimento pelos direitos civis nos EUA com 'I Have a Dream'?","o":["Malcolm X","Nelson Mandela","Martin Luther King Jr.","Rosa Parks"],"a":2},{"c":"História","q":"Quem foi o primeiro presidente negro da África do Sul?","o":["Nelson Mandela","Kofi Annan","Desmond Tutu","Barack Obama"],"a":0},{"c":"Ciências","q":"Qual planeta é conhecido como o Planeta Vermelho?","o":["Júpiter","Marte","Mercúrio","Vênus"],"a":1},{"c":"Ciências","q":"Qual é o maior planeta do Sistema Solar?","o":["Terra","Netuno","Júpiter","Saturno"],"a":2},{"c":"Ciências","q":"Qual planeta é famoso pelos seus grandes anéis?","o":["Marte","Júpiter","Vênus","Saturno"],"a":3},{"c":"Ciências","q":"Qual é o planeta mais próximo do Sol?","o":["Vênus","Terra","Mercúrio","Marte"],"a":2},{"c":"Ciências","q":"Qual é o gás mais abundante na atmosfera da Terra (~78%)?","o":["Nitrogênio","Argônio","Gás carbônico","Oxigênio"],"a":0},{"c":"Ciências","q":"Qual é a fórmula química da água?","o":["H₂O","CO₂","NaCl","O₂"],"a":0},{"c":"Ciências","q":"A quantos graus Celsius a água ferve ao nível do mar?","o":["100 °C","90 °C","110 °C","80 °C"],"a":0},{"c":"Ciências","q":"Qual é o maior osso do corpo humano?","o":["Fêmur","Úmero","Tíbia","Bacia"],"a":0},{"c":"Ciências","q":"Qual é o menor osso do corpo humano?","o":["Bigorna","Patela","Estribo","Martelo"],"a":2},{"c":"Ciências","q":"Qual órgão humano bombeia sangue para todo o corpo?","o":["Rim","Pulmão","Fígado","Coração"],"a":3},{"c":"Ciências","q":"Qual glândula produz a insulina?","o":["Pâncreas","Suprarrenal","Hipófise","Tireoide"],"a":0},{"c":"Ciências","q":"Quantos cromossomos tem uma célula somática humana normal?","o":["46","23","44","48"],"a":0},{"c":"Ciências","q":"Qual é o tipo sanguíneo doador universal de hemácias?","o":["AB+","O+","AB−","O−"],"a":3},{"c":"Ciências","q":"Qual vitamina é sintetizada pela pele com a luz solar?","o":["Vitamina K","Vitamina C","Vitamina D","Vitamina A"],"a":2},{"c":"Ciências","q":"Quem descobriu a penicilina em 1928?","o":["Robert Koch","Louis Pasteur","Marie Curie","Alexander Fleming"],"a":3},{"c":"Ciências","q":"Qual cientista formulou a teoria da relatividade?","o":["Isaac Newton","Albert Einstein","Nikola Tesla","Stephen Hawking"],"a":1},{"c":"Ciências","q":"Qual é o único metal líquido à temperatura ambiente padrão?","o":["Chumbo","Gálio","Sódio","Mercúrio"],"a":3},{"c":"Ciências","q":"Qual é o animal terrestre mais rápido do mundo?","o":["Lobo","Leão","Cavalo","Guepardo"],"a":3},{"c":"Ciências","q":"Qual é o maior mamífero da Terra?","o":["Orca","Girafa","Elefante","Baleia-azul"],"a":3},{"c":"Ciências","q":"Qual é a unidade de resistência elétrica no SI?","o":["Ohm","Ampère","Volt","Watt"],"a":0},{"c":"Ciências","q":"Qual é a velocidade aproximada da luz no vácuo?","o":["300.000 km/s","1.000.000 km/s","30.000 km/s","150.000 km/s"],"a":0},{"c":"Ciências","q":"Qual parte da planta realiza a maior parte da fotossíntese?","o":["Flor","Folha","Raiz","Caule"],"a":1},{"c":"Ciências","q":"Quantos dentes permanentes tem um adulto normalmente?","o":["34","28","30","32"],"a":3},{"c":"Ciências","q":"Qual cientista foi a primeira pessoa a ganhar dois Prêmios Nobel em áreas diferentes?","o":["Lise Meitner","Rosalind Franklin","Marie Curie","Ada Lovelace"],"a":2},{"c":"Ciências","q":"Qual osso protege o cérebro?","o":["Fêmur","Crânio","Esterno","Costela"],"a":1},{"c":"Ciências","q":"Qual órgão filtra o sangue e produz urina?","o":["Fígado","Rim","Baço","Pâncreas"],"a":1},{"c":"Ciências","q":"Qual gás as plantas absorvem na fotossíntese?","o":["Hélio","Gás carbônico (CO₂)","Oxigênio","Metano"],"a":1},{"c":"Ciências","q":"Qual é a estrela mais próxima da Terra?","o":["Proxima Centauri","Sol","Vega","Sirius"],"a":1},{"c":"Ciências","q":"Qual é o pH da água pura neutra a 25 °C?","o":["8","7","5","6"],"a":1},{"c":"Ciências","q":"Qual organela é chamada de 'usina de energia' da célula?","o":["Mitocôndria","Núcleo","Ribossomo","Lisossomo"],"a":0},{"c":"Cultura & Artes","q":"Quem pintou a Mona Lisa?","o":["Michelangelo","Rafael","Van Gogh","Leonardo da Vinci"],"a":3},{"c":"Cultura & Artes","q":"Quem pintou 'A Noite Estrelada'?","o":["Salvador Dalí","Vincent van Gogh","Pablo Picasso","Claude Monet"],"a":1},{"c":"Cultura & Artes","q":"Quem pintou 'Abaporu'?","o":["Anita Malfatti","Tarsila do Amaral","Candido Portinari","Di Cavalcanti"],"a":1},{"c":"Cultura & Artes","q":"Quem escreveu 'Dom Casmurro'?","o":["José de Alencar","Machado de Assis","Graciliano Ramos","Jorge Amado"],"a":1},{"c":"Cultura & Artes","q":"Quem escreveu 'O Pequeno Príncipe'?","o":["Júlio Verne","Victor Hugo","Antoine de Saint-Exupéry","Lewis Carroll"],"a":2},{"c":"Cultura & Artes","q":"Quem escreveu 'Grande Sertão: Veredas'?","o":["Clarice Lispector","Érico Veríssimo","Guimarães Rosa","Mário de Andrade"],"a":2},{"c":"Cultura & Artes","q":"Qual autor português venceu o Nobel de Literatura em 1998?","o":["José Saramago","Eça de Queirós","Camões","Fernando Pessoa"],"a":0},{"c":"Cultura & Artes","q":"Quem compôs 'As Quatro Estações'?","o":["Beethoven","Mozart","Antonio Vivaldi","Bach"],"a":2},{"c":"Cultura & Artes","q":"Quem escreveu 'Romeu e Julieta'?","o":["Oscar Wilde","Dante Alighieri","William Shakespeare","Charles Dickens"],"a":2},{"c":"Cultura & Artes","q":"Quem escreveu a série 'Harry Potter'?","o":["Tolkien","Suzanne Collins","Rick Riordan","J. K. Rowling"],"a":3},{"c":"Cultura & Artes","q":"Quem escreveu 'O Senhor dos Anéis'?","o":["C. S. Lewis","George R. R. Martin","J. K. Rowling","J. R. R. Tolkien"],"a":3},{"c":"Cultura & Artes","q":"Em que cidade está exposta a escultura 'Davi' de Michelangelo?","o":["Florença","Veneza","Roma","Milão"],"a":0},{"c":"Cultura & Artes","q":"Em que cidade fica o Museu do Louvre?","o":["Roma","Paris","Londres","Madri"],"a":1},{"c":"Cultura & Artes","q":"Qual pintor espanhol é um dos fundadores do Cubismo?","o":["Pablo Picasso","Salvador Dalí","Goya","Velázquez"],"a":0},{"c":"Cultura & Artes","q":"Quem escreveu 'Os Lusíadas'?","o":["José Saramago","Luís de Camões","Fernando Pessoa","Gil Vicente"],"a":1},{"c":"Cultura & Artes","q":"Qual instrumento musical tem 88 teclas no modelo padrão?","o":["Acordeão","Violão","Piano","Violino"],"a":2},{"c":"Cultura & Artes","q":"Qual estátua famosa fica no morro do Corcovado no Rio?","o":["Cristo Redentor","Pão de Açúcar","Estátua da Liberdade","Monumento às Bandeiras"],"a":0},{"c":"Esportes & Tecnologia","q":"Quantos jogadores de cada time iniciam em campo no futebol?","o":["10","9","12","11"],"a":3},{"c":"Esportes & Tecnologia","q":"Qual seleção venceu mais Copas do Mundo de Futebol?","o":["Brasil","Alemanha","Itália","Argentina"],"a":0},{"c":"Esportes & Tecnologia","q":"Em que país aconteceu a primeira Copa do Mundo em 1930?","o":["Uruguai","França","Brasil","Itália"],"a":0},{"c":"Esportes & Tecnologia","q":"De quantos em quantos anos ocorrem os Jogos Olímpicos de Verão?","o":["5 anos","3 anos","2 anos","4 anos"],"a":3},{"c":"Esportes & Tecnologia","q":"Quantos anéis entrelaçados tem o símbolo olímpico?","o":["4","5","6","7"],"a":1},{"c":"Esportes & Tecnologia","q":"Quantas casas tem um tabuleiro de xadrez?","o":["64","72","56","49"],"a":0},{"c":"Esportes & Tecnologia","q":"Quantos jogadores de cada time ficam em quadra no vôlei?","o":["7","6","8","5"],"a":1},{"c":"Esportes & Tecnologia","q":"Quantos jogadores de cada time ficam em quadra no basquete?","o":["4","6","7","5"],"a":3},{"c":"Esportes & Tecnologia","q":"Quantos metros tem uma maratona oficial (aproximado)?","o":["30.000 m","40.000 m","42.195 m","50.000 m"],"a":2},{"c":"Esportes & Tecnologia","q":"Quem é o maior medalhista de ouro da história das Olimpíadas?","o":["Simone Biles","Michael Phelps","Usain Bolt","Pelé"],"a":1},{"c":"Esportes & Tecnologia","q":"Qual piloto brasileiro venceu 3 mundiais de Fórmula 1?","o":["Niki Lauda","Ayrton Senna","Rubens Barrichello","Felipe Massa"],"a":1},{"c":"Esportes & Tecnologia","q":"Em que ano foi criada a World Wide Web (WWW)?","o":["1983","1995","1999","1989"],"a":3},{"c":"Esportes & Tecnologia","q":"Quem é considerado o criador da World Wide Web?","o":["Bill Gates","Mark Zuckerberg","Steve Jobs","Tim Berners-Lee"],"a":3},{"c":"Esportes & Tecnologia","q":"O que significa a sigla 'CPU' na informática?","o":["Controle de Portas USB","Célula de Programação Única","Cabo Principal Universal","Unidade Central de Processamento"],"a":3},{"c":"Esportes & Tecnologia","q":"O que significa a sigla 'HTML'?","o":["Hiper Transferência de Mídia","Host de Texto e Mídia Local","Hardware Técnico de Memória","Linguagem de Marcação de Hipertexto"],"a":3},{"c":"Esportes & Tecnologia","q":"Qual base numérica os computadores usam internamente?","o":["Decimal (base 10)","Binária (base 2)","Octal (base 8)","Romana"],"a":1},{"c":"Esportes & Tecnologia","q":"Quantos bits existem em 1 byte?","o":["4","32","16","8"],"a":3},{"c":"Esportes & Tecnologia","q":"Em que ano foi lançado o primeiro iPhone?","o":["2007","2011","2004","2009"],"a":0},{"c":"Geografia","q":"Qual é o maior oceano da Terra?","o":["Ártico","Atlântico","Índico","Pacífico"],"a":3},{"c":"Geografia","q":"Qual é o menor país do mundo em área?","o":["Vaticano","Malta","Mônaco","San Marino"],"a":0},{"c":"Geografia","q":"Qual é o maior país do mundo em área?","o":["Canadá","Estados Unidos","Rússia","China"],"a":2},{"c":"Geografia","q":"Qual é a montanha mais alta da Terra acima do nível do mar?","o":["Kilimanjaro","K2","Monte Everest","Aconcágua"],"a":2},{"c":"Geografia","q":"Qual é o ponto mais profundo conhecido nos oceanos?","o":["Fossa de Java","Fossa das Marianas","Fossa de Porto Rico","Fossa de Tonga"],"a":1},{"c":"Geografia","q":"Qual é o maior deserto quente do mundo?","o":["Kalahari","Saara","Gobi","Atacama"],"a":1},{"c":"Geografia","q":"Qual estreito separa a Europa da África?","o":["Magalhães","Bósforo","Estreito de Gibraltar","Ormuz"],"a":2},{"c":"Geografia","q":"Qual país tem a maior quantidade de lagos naturais do mundo?","o":["Canadá","Suécia","Rússia","Finlândia"],"a":0},{"c":"Geografia","q":"Qual é o país mais populoso do mundo atualmente?","o":["Índia","Indonésia","Estados Unidos","China"],"a":0},{"c":"Geografia","q":"Em qual país fica a região da Transilvânia?","o":["Bulgária","Hungria","Sérvia","Romênia"],"a":3},{"c":"Matemática & Lógica","q":"Quantos lados tem um triângulo?","o":["6","3","5","4"],"a":1},{"c":"Matemática & Lógica","q":"Como se chama o polígono de 3 lados?","o":["Heptágono","Decágono","Triângulo","Quadrilátero"],"a":2},{"c":"Matemática & Lógica","q":"Quantos lados tem um quadrilátero?","o":["6","4","5","3"],"a":1},{"c":"Matemática & Lógica","q":"Como se chama o polígono de 4 lados?","o":["Eneágono","Triângulo","Pentadecágono","Quadrilátero"],"a":3},{"c":"Matemática & Lógica","q":"Quantos lados tem um pentágono?","o":["5","4","3","6"],"a":0},{"c":"Matemática & Lógica","q":"Como se chama o polígono de 5 lados?","o":["Undecágono","Icoságono","Quadrilátero","Pentágono"],"a":3},{"c":"Matemática & Lógica","q":"Quantos lados tem um hexágono?","o":["6","4","7","5"],"a":0},{"c":"Matemática & Lógica","q":"Como se chama o polígono de 6 lados?","o":["Quadrilátero","Triângulo","Hexágono","Eneágono"],"a":2},{"c":"Matemática & Lógica","q":"Quantos lados tem um heptágono?","o":["5","7","6","8"],"a":1},{"c":"Matemática & Lógica","q":"Como se chama o polígono de 7 lados?","o":["Octógono","Quadrilátero","Heptágono","Eneágono"],"a":2},{"c":"Matemática & Lógica","q":"Quantos lados tem um octógono?","o":["9","7","8","6"],"a":2},{"c":"Matemática & Lógica","q":"Como se chama o polígono de 8 lados?","o":["Eneágono","Decágono","Quadrilátero","Octógono"],"a":3},{"c":"Matemática & Lógica","q":"Quantos lados tem um eneágono?","o":["8","10","7","9"],"a":3},{"c":"Matemática & Lógica","q":"Como se chama o polígono de 9 lados?","o":["Undecágono","Hexágono","Eneágono","Quadrilátero"],"a":2},{"c":"Matemática & Lógica","q":"Quantos lados tem um decágono?","o":["9","10","11","8"],"a":1},{"c":"Matemática & Lógica","q":"Como se chama o polígono de 10 lados?","o":["Hexágono","Dodecágono","Decágono","Triângulo"],"a":2},{"c":"Matemática & Lógica","q":"Quantos lados tem um undecágono?","o":["12","11","10","9"],"a":1},{"c":"Matemática & Lógica","q":"Como se chama o polígono de 11 lados?","o":["Undecágono","Quadrilátero","Decágono","Icoságono"],"a":0},{"c":"Matemática & Lógica","q":"Quantos lados tem um dodecágono?","o":["10","13","12","11"],"a":2},{"c":"Matemática & Lógica","q":"Como se chama o polígono de 12 lados?","o":["Hexágono","Dodecágono","Triângulo","Octógono"],"a":1},{"c":"Matemática & Lógica","q":"Quantos lados tem um pentadecágono?","o":["13","15","16","14"],"a":1},{"c":"Matemática & Lógica","q":"Como se chama o polígono de 15 lados?","o":["Decágono","Hexágono","Pentadecágono","Dodecágono"],"a":2},{"c":"Matemática & Lógica","q":"Quantos lados tem um icoságono?","o":["18","19","20","21"],"a":2},{"c":"Matemática & Lógica","q":"Como se chama o polígono de 20 lados?","o":["Pentágono","Quadrilátero","Icoságono","Triângulo"],"a":2},{"c":"Matemática & Lógica","q":"Como se escreve o número 4 em algarismos romanos?","o":["XCIX","CD","C","IV"],"a":3},{"c":"Matemática & Lógica","q":"Qual número corresponde ao algarismo romano IV?","o":["14","4","3","5"],"a":1},{"c":"Matemática & Lógica","q":"Como se escreve o número 9 em algarismos romanos?","o":["D","IX","XL","XXIX"],"a":1},{"c":"Matemática & Lógica","q":"Qual número corresponde ao algarismo romano IX?","o":["8","19","9","10"],"a":2},{"c":"Matemática & Lógica","q":"Como se escreve o número 12 em algarismos romanos?","o":["CL","XII","XIV","XIX"],"a":1},{"c":"Matemática & Lógica","q":"Qual número corresponde ao algarismo romano XII?","o":["12","11","2","13"],"a":0},{"c":"Matemática & Lógica","q":"Como se escreve o número 14 em algarismos romanos?","o":["C","IX","M","XIV"],"a":3},{"c":"Matemática & Lógica","q":"Qual número corresponde ao algarismo romano XIV?","o":["13","4","15","14"],"a":3},{"c":"Matemática & Lógica","q":"Como se escreve o número 19 em algarismos romanos?","o":["CM","LX","XIX","MMXXVI"],"a":2},{"c":"Matemática & Lógica","q":"Qual número corresponde ao algarismo romano XIX?","o":["19","20","18","9"],"a":0},{"c":"Matemática & Lógica","q":"Como se escreve o número 24 em algarismos romanos?","o":["XC","XL","XXIV","XXIX"],"a":2},{"c":"Matemática & Lógica","q":"Qual número corresponde ao algarismo romano XXIV?","o":["24","23","25","14"],"a":0},{"c":"Matemática & Lógica","q":"Como se escreve o número 29 em algarismos romanos?","o":["XIX","LXXV","C","XXIX"],"a":3},{"c":"Matemática & Lógica","q":"Qual número corresponde ao algarismo romano XXIX?","o":["19","30","29","28"],"a":2},{"c":"Matemática & Lógica","q":"Como se escreve o número 40 em algarismos romanos?","o":["XCIX","XL","MMXXVI","C"],"a":1},{"c":"Matemática & Lógica","q":"Qual número corresponde ao algarismo romano XL?","o":["41","39","30","40"],"a":3},{"c":"Matemática & Lógica","q":"Como se escreve o número 49 em algarismos romanos?","o":["XLIX","CM","CL","XXIX"],"a":0},{"c":"Matemática & Lógica","q":"Qual número corresponde ao algarismo romano XLIX?","o":["50","49","48","39"],"a":1},{"c":"Matemática & Lógica","q":"Como se escreve o número 50 em algarismos romanos?","o":["L","CM","IV","XCIX"],"a":0},{"c":"Matemática & Lógica","q":"Qual número corresponde ao algarismo romano L?","o":["40","50","49","51"],"a":1},{"c":"Matemática & Lógica","q":"Como se escreve o número 60 em algarismos romanos?","o":["LX","CL","XL","C"],"a":0},{"c":"Matemática & Lógica","q":"Qual número corresponde ao algarismo romano LX?","o":["61","60","59","50"],"a":1},{"c":"Matemática & Lógica","q":"Como se escreve o número 75 em algarismos romanos?","o":["LXXV","L","CL","IV"],"a":0},{"c":"Matemática & Lógica","q":"Qual número corresponde ao algarismo romano LXXV?","o":["75","74","76","65"],"a":0},{"c":"Matemática & Lógica","q":"Como se escreve o número 90 em algarismos romanos?","o":["XC","IV","MMXXVI","MMXXIV"],"a":0},{"c":"Matemática & Lógica","q":"Qual número corresponde ao algarismo romano XC?","o":["91","90","89","80"],"a":1},{"c":"Matemática & Lógica","q":"Como se escreve o número 99 em algarismos romanos?","o":["IX","XCIX","M","LX"],"a":1},{"c":"Matemática & Lógica","q":"Qual número corresponde ao algarismo romano XCIX?","o":["100","99","89","98"],"a":1},{"c":"Matemática & Lógica","q":"Como se escreve o número 100 em algarismos romanos?","o":["XII","MMXXIV","D","C"],"a":3},{"c":"Matemática & Lógica","q":"Qual número corresponde ao algarismo romano C?","o":["101","100","99","90"],"a":1},{"c":"Matemática & Lógica","q":"Como se escreve o número 150 em algarismos romanos?","o":["CL","XLIX","LX","LXXV"],"a":0},{"c":"Matemática & Lógica","q":"Qual número corresponde ao algarismo romano CL?","o":["140","150","149","151"],"a":1},{"c":"Matemática & Lógica","q":"Como se escreve o número 400 em algarismos romanos?","o":["CL","D","CD","MMXXV"],"a":2},{"c":"Matemática & Lógica","q":"Qual número corresponde ao algarismo romano CD?","o":["399","390","400","401"],"a":2},{"c":"Matemática & Lógica","q":"Como se escreve o número 500 em algarismos romanos?","o":["XXIV","D","XIV","XII"],"a":1},{"c":"Matemática & Lógica","q":"Qual número corresponde ao algarismo romano D?","o":["501","500","490","499"],"a":1},{"c":"Matemática & Lógica","q":"Como se escreve o número 900 em algarismos romanos?","o":["LXXV","CL","XCIX","CM"],"a":3},{"c":"Matemática & Lógica","q":"Qual número corresponde ao algarismo romano CM?","o":["900","890","899","901"],"a":0},{"c":"Matemática & Lógica","q":"Como se escreve o número 1000 em algarismos romanos?","o":["MMXXIV","M","LX","MMXXVI"],"a":1},{"c":"Matemática & Lógica","q":"Qual número corresponde ao algarismo romano M?","o":["1001","990","1000","999"],"a":2},{"c":"Matemática & Lógica","q":"Como se escreve o número 2024 em algarismos romanos?","o":["XL","CL","MMXXIV","LXXV"],"a":2},{"c":"Matemática & Lógica","q":"Qual número corresponde ao algarismo romano MMXXIV?","o":["2014","2025","2024","2023"],"a":2},{"c":"Matemática & Lógica","q":"Como se escreve o número 2025 em algarismos romanos?","o":["MMXXV","XIX","XXIV","MMXXVI"],"a":0},{"c":"Matemática & Lógica","q":"Qual número corresponde ao algarismo romano MMXXV?","o":["2015","2026","2025","2024"],"a":2},{"c":"Matemática & Lógica","q":"Como se escreve o número 2026 em algarismos romanos?","o":["D","LX","MMXXVI","IX"],"a":2},{"c":"Matemática & Lógica","q":"Qual número corresponde ao algarismo romano MMXXVI?","o":["2025","2026","2016","2027"],"a":1},{"c":"Matemática & Lógica","q":"Qual é a raiz quadrada exata de 4?","o":["3","2","1","4"],"a":1},{"c":"Matemática & Lógica","q":"Qual é o resultado de 3² (3 ao quadrado)?","o":["11","6","12","9"],"a":3},{"c":"Matemática & Lógica","q":"Qual é a raiz quadrada exata de 9?","o":["3","5","2","4"],"a":0},{"c":"Matemática & Lógica","q":"Qual é o resultado de 4² (4 ao quadrado)?","o":["16","18","20","12"],"a":0},{"c":"Matemática & Lógica","q":"Qual é a raiz quadrada exata de 16?","o":["3","4","6","5"],"a":1},{"c":"Matemática & Lógica","q":"Qual é o resultado de 5² (5 ao quadrado)?","o":["20","30","25","27"],"a":2},{"c":"Matemática & Lógica","q":"Qual é a raiz quadrada exata de 25?","o":["6","7","4","5"],"a":3},{"c":"Matemática & Lógica","q":"Qual é o resultado de 6² (6 ao quadrado)?","o":["30","36","42","38"],"a":1},{"c":"Matemática & Lógica","q":"Qual é a raiz quadrada exata de 36?","o":["7","6","5","8"],"a":1},{"c":"Matemática & Lógica","q":"Qual é o resultado de 7² (7 ao quadrado)?","o":["42","51","49","56"],"a":2},{"c":"Matemática & Lógica","q":"Qual é a raiz quadrada exata de 49?","o":["8","7","9","6"],"a":1},{"c":"Matemática & Lógica","q":"Qual é o resultado de 8² (8 ao quadrado)?","o":["72","56","66","64"],"a":3},{"c":"Matemática & Lógica","q":"Qual é a raiz quadrada exata de 64?","o":["10","7","9","8"],"a":3},{"c":"Matemática & Lógica","q":"Qual é o resultado de 9² (9 ao quadrado)?","o":["81","90","83","72"],"a":0},{"c":"Matemática & Lógica","q":"Qual é a raiz quadrada exata de 81?","o":["11","8","10","9"],"a":3},{"c":"Matemática & Lógica","q":"Qual é o resultado de 10² (10 ao quadrado)?","o":["110","90","100","102"],"a":2},{"c":"Matemática & Lógica","q":"Qual é a raiz quadrada exata de 100?","o":["10","12","9","11"],"a":0},{"c":"Matemática & Lógica","q":"Qual é o resultado de 11² (11 ao quadrado)?","o":["123","132","110","121"],"a":3},{"c":"Matemática & Lógica","q":"Qual é a raiz quadrada exata de 121?","o":["11","13","10","12"],"a":0},{"c":"Matemática & Lógica","q":"Qual é o resultado de 12² (12 ao quadrado)?","o":["156","132","146","144"],"a":3},{"c":"Matemática & Lógica","q":"Qual é a raiz quadrada exata de 144?","o":["12","13","11","14"],"a":0},{"c":"Matemática & Lógica","q":"Qual é o resultado de 13² (13 ao quadrado)?","o":["169","171","182","156"],"a":0},{"c":"Matemática & Lógica","q":"Qual é a raiz quadrada exata de 169?","o":["12","14","13","15"],"a":2},{"c":"Matemática & Lógica","q":"Qual é o resultado de 14² (14 ao quadrado)?","o":["210","198","196","182"],"a":2},{"c":"Matemática & Lógica","q":"Qual é a raiz quadrada exata de 196?","o":["14","13","15","16"],"a":0},{"c":"Matemática & Lógica","q":"Qual é o resultado de 15² (15 ao quadrado)?","o":["227","210","240","225"],"a":3},{"c":"Matemática & Lógica","q":"Qual é a raiz quadrada exata de 225?","o":["16","14","17","15"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 6 × 3?","o":["24","18","15","21"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 6 × 4?","o":["20","24","28","30"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 6 × 7?","o":["49","48","42","35"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 6 × 8?","o":["48","40","54","56"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 6 × 9?","o":["60","63","45","54"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 6 × 12?","o":["72","60","84","78"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 7 × 3?","o":["28","24","21","18"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 7 × 4?","o":["28","32","35","24"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 7 × 6?","o":["48","36","42","49"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 7 × 8?","o":["64","48","56","63"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 7 × 9?","o":["70","72","63","54"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 7 × 12?","o":["91","84","72","96"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 8 × 3?","o":["24","21","32","27"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 8 × 4?","o":["32","36","28","40"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 8 × 6?","o":["54","56","42","48"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 8 × 7?","o":["49","64","56","63"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 8 × 9?","o":["72","81","80","63"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 8 × 12?","o":["108","96","104","84"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 9 × 3?","o":["36","30","24","27"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 9 × 4?","o":["36","32","40","45"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 9 × 6?","o":["63","60","48","54"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 9 × 7?","o":["56","72","70","63"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 9 × 8?","o":["81","80","72","64"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 9 × 12?","o":["108","117","96","120"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 10 × 3?","o":["30","27","40","33"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 10 × 4?","o":["50","36","44","40"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 10 × 6?","o":["70","66","60","54"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 10 × 7?","o":["70","80","63","77"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 10 × 8?","o":["88","80","72","90"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 10 × 9?","o":["81","99","100","90"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 10 × 12?","o":["130","132","120","108"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 11 × 3?","o":["36","33","30","44"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 11 × 4?","o":["40","48","55","44"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 11 × 6?","o":["66","72","60","77"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 11 × 7?","o":["88","70","77","84"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 11 × 8?","o":["99","80","88","96"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 11 × 9?","o":["90","110","108","99"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 11 × 12?","o":["143","144","132","120"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 12 × 3?","o":["39","36","48","33"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 12 × 4?","o":["60","52","48","44"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 12 × 6?","o":["66","72","78","84"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 12 × 7?","o":["91","77","96","84"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 12 × 8?","o":["88","104","96","108"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 12 × 9?","o":["99","117","120","108"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 13 × 3?","o":["42","36","39","52"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 13 × 4?","o":["56","48","65","52"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 13 × 6?","o":["72","84","91","78"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 13 × 7?","o":["104","91","98","84"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 13 × 8?","o":["104","117","112","96"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 13 × 9?","o":["108","126","130","117"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 13 × 12?","o":["156","144","169","168"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 14 × 3?","o":["39","56","42","45"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 14 × 4?","o":["52","60","70","56"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 14 × 6?","o":["98","84","90","78"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 14 × 7?","o":["91","112","98","105"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 14 × 8?","o":["120","104","126","112"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 14 × 9?","o":["117","126","140","135"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 14 × 12?","o":["156","168","180","182"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 15 × 3?","o":["45","48","60","42"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 15 × 4?","o":["56","64","60","75"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 15 × 6?","o":["96","84","90","105"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 15 × 7?","o":["112","120","98","105"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 15 × 8?","o":["120","128","135","112"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 15 × 9?","o":["126","135","150","144"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 15 × 12?","o":["195","192","168","180"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 16 × 3?","o":["64","51","45","48"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 16 × 4?","o":["64","60","68","80"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 16 × 6?","o":["102","90","96","112"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 16 × 7?","o":["128","112","105","119"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 16 × 8?","o":["144","136","120","128"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 16 × 9?","o":["153","160","144","135"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 16 × 12?","o":["208","204","180","192"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 17 × 3?","o":["48","54","68","51"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 17 × 4?","o":["72","68","64","85"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 17 × 6?","o":["108","119","102","96"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 17 × 7?","o":["126","119","136","112"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 17 × 8?","o":["128","144","136","153"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 17 × 9?","o":["153","144","162","170"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 17 × 12?","o":["204","192","221","216"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 18 × 3?","o":["54","57","51","72"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 18 × 4?","o":["72","76","68","90"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 18 × 6?","o":["114","108","126","102"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 18 × 7?","o":["144","133","119","126"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 18 × 8?","o":["136","152","144","162"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 18 × 9?","o":["153","171","180","162"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 18 × 12?","o":["228","234","204","216"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 19 × 3?","o":["57","60","76","54"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 19 × 4?","o":["80","76","95","72"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 19 × 6?","o":["133","108","120","114"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 19 × 7?","o":["140","126","133","152"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 19 × 8?","o":["152","160","144","171"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 19 × 9?","o":["162","171","190","180"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 19 × 12?","o":["240","247","216","228"],"a":3},{"c":"Matemática & Lógica","q":"Quantos minutos existem em 2 horas e meia?","o":["150","135","120","180"],"a":0},{"c":"Matemática & Lógica","q":"Quantos segundos existem em 5 minutos?","o":["300","350","250","600"],"a":0},{"c":"Matemática & Lógica","q":"Quantos metros existem em 3,5 quilômetros?","o":["350 m","35.000 m","3.050 m","3.500 m"],"a":3},{"c":"Matemática & Lógica","q":"Quantos gramas existem em 2,5 quilogramas?","o":["250 g","2.500 g","25.000 g","2.050 g"],"a":1},{"c":"Matemática & Lógica","q":"Quantos mililitros existem em 1,5 litro?","o":["1.050 mL","1.500 mL","150 mL","15.000 mL"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 25% de 200?","o":["50","25","75","40"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 10% de 350?","o":["30","3,5","35","45"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 50% de 180?","o":["85","90","80","95"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 20% de 150?","o":["40","25","20","30"],"a":3},{"c":"Matemática & Lógica","q":"Quantos centímetros existem em 4 metros?","o":["400 cm","40 cm","4.000 cm","440 cm"],"a":0},{"c":"Matemática & Lógica","q":"Quantas horas existem em 3 dias completos?","o":["72 h","96 h","48 h","60 h"],"a":0},{"c":"Matemática & Lógica","q":"Quantos graus mede um ângulo reto?","o":["45°","120°","180°","90°"],"a":3},{"c":"Matemática & Lógica","q":"Quanto vale a soma dos ângulos internos de um triângulo?","o":["180°","270°","360°","90°"],"a":0},{"c":"Matemática & Lógica","q":"Quanto vale a soma dos ângulos internos de um quadrado?","o":["400°","180°","270°","360°"],"a":3},{"c":"Matemática & Lógica","q":"Qual é o único número primo par?","o":["4","0","2","6"],"a":2},{"c":"Matemática & Lógica","q":"Qual número multiplicado por 7 dá 63?","o":["9","10","7","8"],"a":0},{"c":"Matemática & Lógica","q":"Qual número dividido por 5 dá 12?","o":["50","65","60","55"],"a":2},{"c":"Matemática & Lógica","q":"Quantos meses existem em 4 anos?","o":["44","52","48","36"],"a":2},{"c":"Matemática & Lógica","q":"Quantas semanas completas cabem aproximadamente em 1 ano?","o":["48","54","50","52"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 2³ (2 ao cubo)?","o":["12","6","8","9"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 3³ (3 ao cubo)?","o":["18","36","27","9"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 4³ (4 ao cubo)?","o":["48","32","16","64"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 5³ (5 ao cubo)?","o":["75","125","25","150"],"a":1},{"c":"Matemática & Lógica","q":"Qual é o dobro de 145?","o":["280","290","285","300"],"a":1},{"c":"Matemática & Lógica","q":"Qual é o triplo de 120?","o":["360","380","240","320"],"a":0},{"c":"Matemática & Lógica","q":"Qual é a metade de 250?","o":["115","125","130","120"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 100 − 37?","o":["53","67","63","73"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 150 + 275?","o":["425","435","405","415"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 15% de 200?","o":["30","40","35","25"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 75% de 80?","o":["70","60","55","65"],"a":1},{"c":"Matemática & Lógica","q":"Qual é o próximo número da sequência 2, 4, 8, 16, ...?","o":["24","32","30","36"],"a":1},{"c":"Matemática & Lógica","q":"Qual é o próximo número da sequência 1, 1, 2, 3, 5, 8, ...?","o":["13","12","15","11"],"a":0},{"c":"Matemática & Lógica","q":"Qual é o próximo número da sequência 5, 10, 20, 40, ...?","o":["100","70","60","80"],"a":3},{"c":"Matemática & Lógica","q":"Quantos minutos há entre 14h20 e 15h05?","o":["55","45","40","35"],"a":1},{"c":"Matemática & Lógica","q":"Quantos dias tem o mês de abril?","o":["31","28","29","30"],"a":3},{"c":"Matemática & Lógica","q":"Quantos dias tem o mês de novembro?","o":["31","28","30","29"],"a":2},{"c":"Matemática & Lógica","q":"Quantos dias tem o mês de agosto?","o":["30","29","31","32"],"a":2},{"c":"Matemática & Lógica","q":"Quantos dias tem o mês de junho?","o":["31","28","29","30"],"a":3},{"c":"Matemática & Lógica","q":"Quantos dias tem o mês de setembro?","o":["30","31","28","29"],"a":0},{"c":"Matemática & Lógica","q":"Quantos dias tem o mês de março?","o":["31","29","30","28"],"a":0},{"c":"Matemática & Lógica","q":"Quantos dias tem o mês de julho?","o":["31","28","30","29"],"a":0},{"c":"Matemática & Lógica","q":"Quantos dias tem um ano comum (não bissexto)?","o":["360","366","365","364"],"a":2},{"c":"Matemática & Lógica","q":"Quantos séculos existem em 1 milênio?","o":["100","5","10","1.000"],"a":2},{"c":"Matemática & Lógica","q":"Quantos anos existem em 1 século?","o":["100","10","1.000","50"],"a":0},{"c":"Matemática & Lógica","q":"Quantos anos existem em 1 década?","o":["5","100","12","10"],"a":3},{"c":"Matemática & Lógica","q":"Qual é a metade de 1/2?","o":["1/8","1/4","1/3","1"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 0,5 + 0,25?","o":["0,80","1,00","0,75","0,65"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 1 − 0,35?","o":["0,65","0,75","0,55","0,45"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 12² (12 ao quadrado)?","o":["124","154","134","144"],"a":3},{"c":"Matemática & Lógica","q":"Quantas faces tem um cubo?","o":["6","8","4","12"],"a":0},{"c":"Matemática & Lógica","q":"Quantas arestas tem um cubo?","o":["8","12","16","6"],"a":1},{"c":"Matemática & Lógica","q":"Quantos vértices tem um cubo?","o":["6","10","8","12"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 20 × 9?","o":["182","189","180","171"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 21 × 3?","o":["63","66","65","60"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 22 × 4?","o":["88","84","92","90"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 23 × 5?","o":["110","115","120","117"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 24 × 6?","o":["150","146","144","138"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 25 × 7?","o":["182","177","175","168"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 26 × 8?","o":["200","208","210","216"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 27 × 9?","o":["245","234","252","243"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 28 × 3?","o":["81","87","86","84"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 29 × 4?","o":["116","112","118","120"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 30 × 5?","o":["152","155","145","150"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 31 × 6?","o":["192","188","180","186"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 32 × 7?","o":["226","231","224","217"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 33 × 8?","o":["266","264","256","272"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 34 × 9?","o":["308","306","315","297"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 35 × 3?","o":["105","107","102","108"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 36 × 4?","o":["148","144","146","140"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 37 × 5?","o":["187","190","185","180"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 38 × 6?","o":["228","234","230","222"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 39 × 7?","o":["280","273","266","275"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 40 × 8?","o":["320","312","328","322"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 41 × 9?","o":["371","378","360","369"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 42 × 3?","o":["123","126","129","128"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 43 × 4?","o":["174","168","172","176"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 44 × 5?","o":["220","215","225","222"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 45 × 6?","o":["264","272","270","276"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 46 × 7?","o":["315","324","329","322"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 47 × 8?","o":["376","368","378","384"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 48 × 9?","o":["432","423","434","441"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 49 × 3?","o":["144","149","150","147"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 50 × 4?","o":["204","200","196","202"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 51 × 5?","o":["255","260","250","257"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 52 × 6?","o":["318","306","314","312"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 53 × 7?","o":["378","373","371","364"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 54 × 8?","o":["432","424","434","440"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 55 × 9?","o":["504","497","486","495"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 56 × 3?","o":["168","171","165","170"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 57 × 4?","o":["228","224","230","232"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 58 × 5?","o":["295","285","292","290"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 59 × 6?","o":["356","360","348","354"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 60 × 7?","o":["422","420","413","427"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 61 × 8?","o":["480","490","496","488"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 62 × 9?","o":["549","558","567","560"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 63 × 3?","o":["192","191","186","189"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 64 × 4?","o":["258","256","252","260"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 65 × 5?","o":["320","330","327","325"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 66 × 6?","o":["396","398","402","390"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 67 × 7?","o":["469","471","462","476"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 68 × 8?","o":["552","544","546","536"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 69 × 9?","o":["623","621","612","630"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 70 × 3?","o":["212","213","207","210"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 71 × 4?","o":["284","288","286","280"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 72 × 5?","o":["362","365","360","355"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 73 × 6?","o":["444","440","438","432"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 74 × 7?","o":["525","518","520","511"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 75 × 8?","o":["602","608","592","600"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 76 × 9?","o":["675","686","684","693"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 77 × 3?","o":["228","233","231","234"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 78 × 4?","o":["314","308","316","312"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 79 × 5?","o":["395","390","400","397"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 80 × 6?","o":["474","486","482","480"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 81 × 7?","o":["567","574","569","560"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 82 × 8?","o":["664","656","648","658"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 83 × 9?","o":["738","756","747","749"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 84 × 3?","o":["249","252","254","255"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 85 × 4?","o":["344","336","340","342"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 86 × 5?","o":["435","432","430","425"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 87 × 6?","o":["524","516","522","528"],"a":2},{"c":"Matemática & Lógica","q":"Quanto é 88 × 7?","o":["616","623","618","609"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 89 × 8?","o":["720","704","714","712"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 90 × 9?","o":["810","819","812","801"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 91 × 3?","o":["273","275","276","270"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 92 × 4?","o":["368","364","372","370"],"a":0},{"c":"Matemática & Lógica","q":"Quanto é 93 × 5?","o":["460","470","467","465"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 94 × 6?","o":["570","566","558","564"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 95 × 7?","o":["672","665","658","667"],"a":1},{"c":"Matemática & Lógica","q":"Quanto é 96 × 8?","o":["770","776","760","768"],"a":3},{"c":"Matemática & Lógica","q":"Quanto é 97 × 9?","o":["873","875","864","882"],"a":0}];
+      const PREFIX = 'kahoot-fam-v1-';
+      const SHAPES = ['▲', '◆', '●', '■'];
+      const CATEGORIES = ['Todas', 'Brasil', 'Geografia', 'Ciências', 'História', 'Cultura & Artes', 'Esportes & Tecnologia', 'Matemática & Lógica'];
+
+      // Audio
+      let audioCtx = null;
+      let muted = false;
+      function ensureAudio() {
+        if (muted) return null;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        return audioCtx;
+      }
+      function tone(f, d = 0.12, type = 'triangle', v = 0.11, delay = 0) {
+        const c = ensureAudio(); if (!c) return;
+        const o = c.createOscillator(); const g = c.createGain();
+        o.type = type; o.frequency.setValueAtTime(f, c.currentTime + delay);
+        g.gain.setValueAtTime(v, c.currentTime + delay);
+        g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + delay + d);
+        o.connect(g); g.connect(c.destination);
+        o.start(c.currentTime + delay); o.stop(c.currentTime + delay + d + 0.02);
+      }
+      const SFX = {
+        tick: () => tone(680, 0.05, 'sine', 0.06),
+        lock: () => tone(520, 0.09, 'triangle', 0.1),
+        right: () => { tone(523, 0.12, 'triangle', 0.13, 0); tone(659, 0.14, 'triangle', 0.13, 0.09); tone(784, 0.22, 'triangle', 0.14, 0.18); },
+        wrong: () => { tone(210, 0.2, 'sawtooth', 0.1, 0); tone(155, 0.35, 'sawtooth', 0.1, 0.14); },
+        podium: () => [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.28, 'triangle', 0.14, i * 0.1))
+      };
+
+      function toast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg; el.classList.remove('hidden');
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.add('hidden'), 2600);
+      }
+      function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+      function shuffle(a) {
+        const x = [...a];
+        for (let i = x.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [x[i], x[j]] = [x[j], x[i]];
+        }
+        return x;
+      }
+      function copyText(txt, msg) {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).then(() => toast(msg)).catch(() => fallbackCopy(txt, msg));
+          } else fallbackCopy(txt, msg);
+        } catch { fallbackCopy(txt, msg); }
+      }
+      function fallbackCopy(txt, msg) {
+        const t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select();
+        try { document.execCommand('copy'); toast(msg); } catch {}
+        t.remove();
+      }
+
+      // State
+      let net = { role: 'none', peer: null, pin: '', myId: '', myName: '', conns: [], hostConn: null, connecting: false, error: '' };
+      let phase = 'home'; // home | lobby | ready | question | reveal | scoreboard | podium
+      let config = { count: 15, timeSec: 20, category: 'Todas' };
+      let match = null; // host holds full match; guests receive synced snapshot
+      let myChoice = null; // guest local answer this round
+      let myLastResult = null;
+      let timerId = null;
+
+      function clearT() { if (timerId) { clearInterval(timerId); timerId = null; } }
+
+      function resetAll() {
+        clearT();
+        if (net.peer) { try { net.peer.destroy(); } catch {} }
+        net = { role: 'none', peer: null, pin: '', myId: '', myName: '', conns: [], hostConn: null, connecting: false, error: '' };
+        phase = 'home'; match = null; myChoice = null; myLastResult = null;
+        render();
+      }
+
+      function broadcast(msg) {
+        if (net.role !== 'host') return;
+        net.conns.forEach(c => {
+          if (c.conn && c.conn.open) {
+            try { c.conn.send(msg); } catch {}
+          }
+        });
+      }
+
+      function syncSnapshot() {
+        if (net.role !== 'host') return;
+        const snap = {
+          phase,
+          config,
+          qIdx: match ? match.qIdx : 0,
+          totalQ: match ? match.questions.length : 0,
+          currentQ: match && match.questions[match.qIdx] ? match.questions[match.qIdx] : null,
+          isDouble: match ? match.isDouble : false,
+          timeLeft: match ? match.timeLeft : 0,
+          players: match ? match.players.map(p => ({ id: p.id, name: p.name, score: p.score, streak: p.streak, correct: p.correct, answered: p.choice !== null && p.choice !== undefined, lastPoints: p.lastPoints, lastCorrect: p.lastCorrect })) : [],
+          counts: match ? match.counts : [0, 0, 0, 0]
+        };
+        broadcast({ type: 'snap', snap });
+      }
+
+      // HOST creates room
+      function createRoom() {
+        if (typeof Peer === 'undefined') { toast('Sem conexão online no momento. Recarregue a página.'); return; }
+        const pin = String(Math.floor(100000 + Math.random() * 900000));
+        net.role = 'host'; net.pin = pin; net.connecting = true; net.error = ''; net.conns = [];
+        render();
+
+        const peer = new Peer(PREFIX + pin);
+        net.peer = peer;
+        peer.on('open', (id) => {
+          net.myId = id; net.connecting = false;
+          match = { questions: [], qIdx: 0, isDouble: false, timeLeft: config.timeSec, players: [], counts: [0,0,0,0], questionStart: 0 };
+          phase = 'lobby';
+          toast(`Sala criada! PIN: ${pin}`);
+          render();
+        });
+        peer.on('connection', (conn) => {
+          conn.on('data', (d) => onHostMsg(conn, d));
+          conn.on('close', () => {
+            net.conns = net.conns.filter(c => c.conn !== conn);
+            if (phase === 'lobby' && match) {
+              match.players = match.players.filter(p => p.id !== conn.peer);
+              syncSnapshot(); render();
+            }
+          });
+        });
+        peer.on('error', (err) => {
+          net.connecting = false;
+          if (err && err.type === 'unavailable-id') { peer.destroy(); createRoom(); }
+          else { net.error = 'Falha ao conectar ao servidor de salas.'; toast(net.error); render(); }
+        });
+      }
+
+      function onHostMsg(conn, d) {
+        if (!d || !d.type) return;
+        if (d.type === 'join') {
+          if (!net.conns.find(c => c.conn === conn)) net.conns.push({ conn, peerId: conn.peer, name: d.name });
+          if (match && !match.players.find(p => p.id === conn.peer)) {
+            match.players.push({ id: conn.peer, name: d.name, score: 0, streak: 0, correct: 0, choice: null, timeMs: 0, lastPoints: 0, lastCorrect: false });
+          }
+          toast(`${d.name} entrou!`);
+          syncSnapshot(); render();
+          return;
+        }
+        if (d.type === 'answer' && phase === 'question' && match) {
+          const p = match.players.find(x => x.id === conn.peer);
+          if (!p || p.choice !== null) return;
+          const idx = Number(d.idx);
+          if (idx < 0 || idx > 3) return;
+          p.choice = idx;
+          p.timeMs = Date.now() - match.questionStart;
+          SFX.lock();
+          syncSnapshot(); render();
+          if (match.players.every(x => x.choice !== null)) {
+            clearT();
+            revealQuestion();
+          }
+        }
+      }
+
+      // GUEST joins room
+      function joinRoom(pinRaw, nameRaw) {
+        if (typeof Peer === 'undefined') { toast('Sem conexão online no momento. Recarregue a página.'); return; }
+        const pin = pinRaw.replace(/\D/g, '').slice(0, 6);
+        const name = nameRaw.trim();
+        if (pin.length < 6) { toast('Digite o PIN de 6 dígitos!'); return; }
+        if (!name) { toast('Digite seu apelido!'); return; }
+        net.role = 'guest'; net.pin = pin; net.myName = name; net.connecting = true; net.error = '';
+        render();
+
+        const peer = new Peer();
+        net.peer = peer;
+        peer.on('open', (id) => {
+          net.myId = id;
+          const conn = peer.connect(PREFIX + pin, { reliable: true });
+          net.hostConn = conn;
+          conn.on('open', () => {
+            net.connecting = false;
+            conn.send({ type: 'join', name });
+            toast(`Você entrou na sala ${pin}!`);
+          });
+          conn.on('data', onGuestMsg);
+          conn.on('close', () => {
+            toast('A sala foi encerrada pelo apresentador.');
+            resetAll();
+          });
+        });
+        peer.on('error', () => {
+          net.connecting = false;
+          net.error = `Sala ${pin} não encontrada ou apresentador offline.`;
+          toast(net.error); render();
+        });
+      }
+
+      function onGuestMsg(d) {
+        if (!d || !d.type) return;
+        if (d.type === 'sfx' && SFX[d.name]) SFX[d.name]();
+        if (d.type === 'confetti' && typeof confetti === 'function') confetti({ particleCount: 140, spread: 80, origin: { y: 0.6 } });
+        if (d.type === 'snap' && d.snap) {
+          const prevPhase = phase;
+          const s = d.snap;
+          phase = s.phase;
+          config = s.config || config;
+          match = {
+            questions: s.currentQ ? Array(s.totalQ).fill(null) : [],
+            qIdx: s.qIdx,
+            totalQ: s.totalQ,
+            currentQ: s.currentQ,
+            isDouble: s.isDouble,
+            timeLeft: s.timeLeft,
+            players: s.players || [],
+            counts: s.counts || [0,0,0,0]
+          };
+          if (phase === 'ready' || (phase === 'question' && prevPhase !== 'question')) {
+            myChoice = null;
+            myLastResult = null;
+          }
+          if (phase === 'reveal') {
+            const me = (s.players || []).find(p => p.id === net.myId);
+            if (me) myLastResult = { correct: me.lastCorrect, points: me.lastPoints, streak: me.streak };
+          }
+          render();
+        }
+      }
+
+      function sendGuestAnswer(idx) {
+        if (net.role !== 'guest' || phase !== 'question' || myChoice !== null) return;
+        myChoice = idx;
+        SFX.lock();
+        try { net.hostConn.send({ type: 'answer', idx }); } catch {}
+        render();
+      }
+
+      // SOLO / quick test mode
+      function startSolo() {
+        const pool = config.category === 'Todas' ? QUESTION_BANK : QUESTION_BANK.filter(q => q.c === config.category);
+        const picked = shuffle(pool).slice(0, Math.min(config.count, pool.length));
+        net.role = 'solo';
+        net.myId = 'solo_me';
+        net.myName = 'Você';
+        match = {
+          questions: picked,
+          qIdx: 0,
+          isDouble: false,
+          timeLeft: config.timeSec,
+          players: [{ id: 'solo_me', name: 'Você', score: 0, streak: 0, correct: 0, choice: null, timeMs: 0, lastPoints: 0, lastCorrect: false }],
+          counts: [0,0,0,0],
+          questionStart: 0
+        };
+        beginReadyPhase();
+      }
+
+      function startHostMatch() {
+        if (net.role !== 'host') return;
+        if (match.players.length === 0) { toast('Aguarde pelo menos 1 jogador entrar!'); return; }
+        const pool = config.category === 'Todas' ? QUESTION_BANK : QUESTION_BANK.filter(q => q.c === config.category);
+        match.questions = shuffle(pool).slice(0, Math.min(config.count, pool.length));
+        match.qIdx = 0;
+        match.players.forEach(p => { p.score = 0; p.streak = 0; p.correct = 0; p.choice = null; p.lastPoints = 0; p.lastCorrect = false; });
+        beginReadyPhase();
+      }
+
+      function beginReadyPhase() {
+        clearT();
+        myChoice = null;
+        myLastResult = null;
+        match.counts = [0,0,0,0];
+        match.players.forEach(p => { p.choice = null; p.timeMs = 0; });
+        // Classic Kahoot: last question and every 5th are 2x points!
+        match.isDouble = (match.qIdx === match.questions.length - 1) || ((match.qIdx + 1) % 5 === 0);
+        phase = 'ready';
+        match.timeLeft = 3;
+        syncSnapshot(); render();
+        timerId = setInterval(() => {
+          match.timeLeft -= 1;
+          SFX.tick();
+          if (match.timeLeft <= 0) {
+            clearT();
+            beginQuestionPhase();
+          } else {
+            syncSnapshot(); render();
+          }
+        }, 1000);
+      }
+
+      function beginQuestionPhase() {
+        phase = 'question';
+        match.timeLeft = config.timeSec;
+        match.questionStart = Date.now();
+        syncSnapshot(); render();
+        timerId = setInterval(() => {
+          match.timeLeft -= 1;
+          if (match.timeLeft <= 5 && match.timeLeft > 0) SFX.tick();
+          const el = document.getElementById('q-timer');
+          if (el) el.textContent = match.timeLeft;
+          syncSnapshot();
+          if (match.timeLeft <= 0) {
+            clearT();
+            revealQuestion();
+          }
+        }, 1000);
+      }
+
+      function revealQuestion() {
+        phase = 'reveal';
+        const q = match.questions[match.qIdx];
+        const counts = [0,0,0,0];
+        const mult = match.isDouble ? 2 : 1;
+        let anyRight = false;
+
+        match.players.forEach(p => {
+          if (p.choice !== null && p.choice >= 0 && p.choice <= 3) counts[p.choice] += 1;
+          if (p.choice === q.a) {
+            anyRight = true;
+            p.correct += 1;
+            p.streak += 1;
+            const ratio = Math.max(0, 1 - (p.timeMs / (config.timeSec * 1000)));
+            const base = Math.round(500 + 500 * ratio);
+            const streakBonus = p.streak >= 2 ? Math.min(500, (p.streak - 1) * 100) : 0;
+            const pts = (base + streakBonus) * mult;
+            p.score += pts;
+            p.lastPoints = pts;
+            p.lastCorrect = true;
+          } else {
+            p.streak = 0;
+            p.lastPoints = 0;
+            p.lastCorrect = false;
+          }
+        });
+        match.counts = counts;
+        const sfxName = anyRight ? 'right' : 'wrong';
+        SFX[sfxName]();
+        if (net.role === 'host') broadcast({ type: 'sfx', name: sfxName });
+        if (net.role === 'solo') {
+          const me = match.players[0];
+          myLastResult = { correct: me.lastCorrect, points: me.lastPoints, streak: me.streak };
+        }
+        syncSnapshot(); render();
+      }
+
+      function nextStepFromReveal() {
+        if (match.qIdx >= match.questions.length - 1) {
+          phase = 'podium';
+          SFX.podium();
+          if (typeof confetti === 'function') confetti({ particleCount: 160, spread: 90, origin: { y: 0.6 } });
+          if (net.role === 'host') { broadcast({ type: 'sfx', name: 'podium' }); broadcast({ type: 'confetti' }); }
+        } else {
+          phase = 'scoreboard';
+        }
+        syncSnapshot(); render();
+      }
+
+      function nextQuestionFromBoard() {
+        match.qIdx += 1;
+        beginReadyPhase();
+      }
+
+      function getCurrentQ() {
+        if (!match) return null;
+        return net.role === 'guest' ? match.currentQ : match.questions[match.qIdx];
+      }
+
+      // Views
+      function renderHome() {
+        const urlPin = new URLSearchParams(window.location.search).get('pin') || '';
+        return `
+          <div class="max-w-3xl mx-auto w-full space-y-6">
+            <div class="text-center space-y-2">
+              <div class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-extrabold bg-white/15">
+                🎯 Estoque real: <span class="text-yellow-300">1.000 perguntas</span> de conhecimentos gerais
+              </div>
+              <h1 class="text-4xl sm:text-5xl font-black tracking-tight">KAHOOT! <span class="text-yellow-300">da Família</span></h1>
+              <p class="text-sm text-white/80 max-w-xl mx-auto">
+                Todas as regras oficiais: 4 cores geométricas, pontos por velocidade, bônus de sequência (streak), rodada 2x, placar ao vivo e pódio final online!
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <!-- Join as Player -->
+              <div class="k-card p-6 space-y-4">
+                <h2 class="text-lg font-black text-[#46178f]">Entrar no Jogo (Celular)</h2>
+                <input id="join-pin" type="text" inputmode="numeric" maxlength="6" value="${esc(urlPin)}" placeholder="PIN da sala (6 dígitos)" class="w-full rounded-xl border-2 border-gray-200 px-4 py-3 text-center text-lg font-black tracking-widest outline-none focus:border-[#46178f]" />
+                <input id="join-name" type="text" placeholder="Seu apelido" class="w-full rounded-xl border-2 border-gray-200 px-4 py-3 text-center text-sm font-bold outline-none focus:border-[#46178f]" />
+                <button id="btn-join" ${net.connecting ? 'disabled' : ''} class="k-dark w-full rounded-xl py-3.5 text-sm font-black">
+                  ${net.connecting && net.role === 'guest' ? 'Conectando...' : 'Entrar na Sala'}
+                </button>
+              </div>
+
+              <!-- Host Create Room -->
+              <div class="k-card p-6 space-y-4">
+                <h2 class="text-lg font-black text-[#46178f]">Apresentar / Criar Sala</h2>
+                <div class="grid grid-cols-2 gap-2.5 text-xs">
+                  <div>
+                    <label class="font-bold text-gray-500 block mb-1">Perguntas</label>
+                    <select id="cfg-count" class="w-full rounded-lg border-2 border-gray-200 px-2.5 py-2 font-bold">
+                      ${[10,15,20,30,50].map(n => `<option value="${n}" ${config.count===n?'selected':''}>${n} perguntas</option>`).join('')}
+                    </select>
+                  </div>
+                  <div>
+                    <label class="font-bold text-gray-500 block mb-1">Tempo</label>
+                    <select id="cfg-time" class="w-full rounded-lg border-2 border-gray-200 px-2.5 py-2 font-bold">
+                      ${[10,15,20,30].map(s => `<option value="${s}" ${config.timeSec===s?'selected':''}>${s} segundos</option>`).join('')}
+                    </select>
+                  </div>
+                </div>
+                <div class="text-xs">
+                  <label class="font-bold text-gray-500 block mb-1">Categoria</label>
+                  <select id="cfg-cat" class="w-full rounded-lg border-2 border-gray-200 px-2.5 py-2 font-bold">
+                    ${CATEGORIES.map(c => `<option value="${c}" ${config.category===c?'selected':''}>${c}</option>`).join('')}
+                  </select>
+                </div>
+                <button id="btn-host" ${net.connecting ? 'disabled' : ''} class="k-primary w-full rounded-xl py-3.5 text-sm font-black">
+                  ${net.connecting && net.role === 'host' ? 'Gerando PIN...' : 'Criar Sala Online'}
+                </button>
+                <button id="btn-solo" class="w-full rounded-xl py-2 text-xs font-bold text-[#46178f] hover:bg-purple-50 transition">
+                  Testar sozinho agora
+                </button>
+              </div>
+            </div>
+            ${net.error ? `<div class="rounded-xl p-3 text-center text-xs font-bold bg-red-600/80">${esc(net.error)}</div>` : ''}
+          </div>
+        `;
+      }
+
+      function renderLobby() {
+        const players = match ? match.players : [];
+        const inviteUrl = `${window.location.origin}${window.location.pathname}?pin=${net.pin}`;
+        if (net.role === 'guest') {
+          return `
+            <div class="max-w-md mx-auto k-card p-8 text-center space-y-4">
+              <div class="text-5xl">🎉</div>
+              <h2 class="text-2xl font-black text-[#46178f]">Você está dentro!</h2>
+              <p class="text-sm font-bold text-gray-600">${esc(net.myName)}</p>
+              <p class="text-xs text-gray-500">Viu seu nome na tela do apresentador? O jogo já vai começar...</p>
+            </div>
+          `;
+        }
+        return `
+          <div class="max-w-3xl mx-auto w-full space-y-5 text-center">
+            <div class="k-card p-6 sm:p-8 space-y-3">
+              <div class="text-xs font-bold uppercase tracking-widest text-gray-500">Entre com o PIN do jogo:</div>
+              <div class="text-5xl sm:text-6xl font-black tracking-widest text-[#46178f]">${esc(net.pin)}</div>
+              <div class="flex flex-wrap justify-center gap-2 pt-2">
+                <button id="btn-copy-link" class="k-primary rounded-xl px-5 py-2.5 text-xs font-black">Copiar link de convite</button>
+                <button id="btn-copy-pin" class="k-dark rounded-xl px-5 py-2.5 text-xs font-black">Copiar PIN</button>
+              </div>
+              <input type="hidden" id="invite-url" value="${esc(inviteUrl)}" />
+            </div>
+
+            <div class="k-glass rounded-2xl p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-black">${players.length} jogador(es)</span>
+                <button id="btn-start-match" class="k-primary rounded-xl px-7 py-2.5 text-sm font-black">Começar Jogo!</button>
+              </div>
+              <div class="flex flex-wrap gap-2 justify-center min-h-[48px]">
+                ${players.length === 0
+                  ? `<span class="text-xs text-white/70">Aguardando a família entrar pelo celular...</span>`
+                  : players.map(p => `<span class="rounded-lg px-4 py-2 text-sm font-black bg-white text-[#46178f] shadow">${esc(p.name)}</span>`).join('')
+                }
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderReady() {
+        const qNum = match.qIdx + 1;
+        const tot = net.role === 'guest' ? match.totalQ : match.questions.length;
+        return `
+          <div class="max-w-xl mx-auto text-center space-y-5">
+            ${match.isDouble ? `<div class="inline-block rounded-full px-4 py-1 text-xs font-black bg-yellow-400 text-[#1f2328]">⚡ VALE PONTOS EM DOBRO (2x)!</div>` : ''}
+            <div class="text-sm font-bold text-white/80">Pergunta ${qNum} de ${tot}</div>
+            <div class="text-5xl sm:text-6xl font-black">Prepare-se!</div>
+            <div class="timer-ring mx-auto h-24 w-24 rounded-full flex items-center justify-center text-4xl font-black">${match.timeLeft}</div>
+          </div>
+        `;
+      }
+
+      function renderQuestion() {
+        const q = getCurrentQ();
+        if (!q) return '';
+        const tot = net.role === 'guest' ? match.totalQ : match.questions.length;
+        const answeredCount = match.players.filter(p => p.answered || (p.choice !== null && p.choice !== undefined)).length;
+
+        // GUEST after answering -> wait screen
+        if (net.role === 'guest' && myChoice !== null) {
+          return `
+            <div class="max-w-md mx-auto k-card p-8 text-center space-y-3">
+              <div class="text-5xl">⏳</div>
+              <h2 class="text-2xl font-black text-[#46178f]">Resposta enviada!</h2>
+              <p class="text-xs font-semibold text-gray-500">Aguardando o resto da família responder... (${answeredCount}/${match.players.length})</p>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="w-full space-y-4">
+            <div class="k-card p-5 sm:p-7 text-center relative">
+              <div class="flex items-center justify-between text-xs font-bold text-gray-500 mb-2">
+                <span>${match.qIdx + 1}/${tot} · ${esc(q.c)}</span>
+                ${match.isDouble ? `<span class="rounded-full px-2.5 py-0.5 bg-yellow-400 text-black font-black">2x</span>` : ''}
+              </div>
+              <h2 class="text-xl sm:text-3xl font-black leading-snug text-[#1f2328]">${esc(q.q)}</h2>
+            </div>
+
+            <div class="flex items-center justify-between px-1">
+              <div class="timer-ring h-14 w-14 rounded-full flex items-center justify-center text-xl font-black" id="q-timer">${match.timeLeft}</div>
+              <div class="text-right">
+                <div class="text-2xl font-black leading-none">${answeredCount}/${match.players.length}</div>
+                <div class="text-[11px] font-bold text-white/75">Respostas</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              ${q.o.map((opt, idx) => `
+                <button data-ans="${idx}" ${net.role === 'host' ? 'disabled' : ''} class="tile-btn tile-${idx} p-4 sm:p-5 flex items-center gap-3.5 text-left min-h-[76px]">
+                  <span class="shape-badge">${SHAPES[idx]}</span>
+                  <span class="text-base sm:text-lg font-extrabold leading-tight">${esc(opt)}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderReveal() {
+        const q = getCurrentQ();
+        const counts = match.counts || [0,0,0,0];
+        const maxC = Math.max(1, ...counts);
+
+        if (net.role === 'guest' && myLastResult) {
+          return `
+            <div class="max-w-md mx-auto rounded-3xl p-8 text-center space-y-4 shadow-2xl" style="background: ${myLastResult.correct ? '#26890c' : '#e21b3c'};">
+              <div class="text-6xl">${myLastResult.correct ? '✅' : '❌'}</div>
+              <h2 class="text-3xl font-black">${myLastResult.correct ? 'ACERTOU!' : 'ERROU!'}</h2>
+              <div class="text-2xl font-black bg-black/20 rounded-xl py-2">${myLastResult.correct ? `+${myLastResult.points} pts` : '0 pts'}</div>
+              ${myLastResult.streak >= 2 ? `<div class="text-sm font-black">🔥 Sequência de ${myLastResult.streak} acertos!</div>` : ''}
+              <div class="text-xs opacity-90 pt-1">Resposta correta: <strong>${esc(q ? q.o[q.a] : '')}</strong></div>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="w-full space-y-5">
+            <div class="k-card p-5 text-center space-y-1">
+              <div class="text-xs font-bold uppercase text-gray-500">Resposta correta</div>
+              <h2 class="text-xl sm:text-2xl font-black text-[#1f2328]">${esc(q.q)}</h2>
+              <div class="text-sm font-black text-[#26890c]">✓ ${esc(q.o[q.a])}</div>
+            </div>
+
+            <!-- Bar distribution (classic Kahoot!) -->
+            <div class="k-glass rounded-2xl p-5 grid grid-cols-4 gap-3 items-end h-44">
+              ${[0,1,2,3].map(i => `
+                <div class="flex flex-col items-center justify-end h-full gap-1.5">
+                  <span class="text-sm font-black">${counts[i]}${i === q.a ? ' ✓' : ''}</span>
+                  <div class="w-full rounded-t-lg tile-${i} ${i !== q.a ? 'tile-dim' : ''}" style="height: ${Math.max(12, Math.round((counts[i] / maxC) * 100))}%;"></div>
+                  <span class="text-xs font-black">${SHAPES[i]}</span>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              ${q.o.map((opt, idx) => `
+                <div class="tile-btn tile-${idx} ${idx === q.a ? 'tile-right' : 'tile-dim'} p-3.5 flex items-center gap-3">
+                  <span class="shape-badge">${SHAPES[idx]}</span>
+                  <span class="text-sm sm:text-base font-extrabold">${esc(opt)}</span>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="flex justify-center">
+              <button id="btn-next-reveal" class="k-primary rounded-xl px-8 py-3 text-sm font-black">
+                ${match.qIdx >= match.questions.length - 1 ? 'Ver Pódio Final 🏆' : 'Ver Placar →'}
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderScoreboard() {
+        const sorted = [...match.players].sort((a, b) => b.score - a.score);
+        return `
+          <div class="max-w-2xl mx-auto w-full space-y-5">
+            <h2 class="text-3xl font-black text-center">Placar Geral</h2>
+            <div class="space-y-2.5">
+              ${sorted.slice(0, 6).map((p, i) => `
+                <div class="k-card px-5 py-3.5 flex items-center justify-between ${i === 0 ? 'ring-4 ring-yellow-300' : ''}">
+                  <div class="flex items-center gap-3">
+                    <span class="text-lg font-black text-[#46178f] w-7">${i + 1}º</span>
+                    <span class="font-black text-base">${esc(p.name)}</span>
+                    ${p.streak >= 2 ? `<span class="text-xs font-black px-2 py-0.5 rounded-full bg-orange-100 text-orange-600">🔥 ${p.streak}</span>` : ''}
+                  </div>
+                  <div class="text-right">
+                    <div class="text-lg font-black text-[#1f2328]">${p.score.toLocaleString('pt-BR')}</div>
+                    ${p.lastPoints > 0 ? `<div class="text-[10px] font-bold text-[#26890c]">+${p.lastPoints}</div>` : ''}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+            ${(net.role === 'host' || net.role === 'solo')
+              ? `<div class="text-center"><button id="btn-next-q" class="k-primary rounded-xl px-8 py-3.5 text-sm font-black">Próxima Pergunta →</button></div>`
+              : `<div class="text-center text-xs font-bold text-white/80">Aguardando próxima pergunta...</div>`
+            }
+          </div>
+        `;
+      }
+
+      function renderPodium() {
+        const sorted = [...match.players].sort((a, b) => b.score - a.score);
+        const top = sorted.slice(0, 3);
+        return `
+          <div class="max-w-3xl mx-auto w-full text-center space-y-6">
+            <h2 class="text-4xl font-black">🏆 Pódio Final!</h2>
+            <div class="grid grid-cols-3 gap-3 items-end pt-4">
+              <!-- 2nd -->
+              <div class="k-glass rounded-t-2xl p-4 flex flex-col justify-end" style="min-height: 150px;">
+                <div class="text-3xl mb-1">🥈</div>
+                <div class="font-black text-sm truncate">${top[1] ? esc(top[1].name) : '—'}</div>
+                <div class="text-xs font-bold text-yellow-200">${top[1] ? top[1].score.toLocaleString('pt-BR') + ' pts' : ''}</div>
+              </div>
+              <!-- 1st -->
+              <div class="rounded-t-2xl p-5 flex flex-col justify-end bg-yellow-400 text-[#1f2328] shadow-2xl" style="min-height: 210px;">
+                <div class="text-4xl mb-1">🥇</div>
+                <div class="font-black text-lg truncate">${top[0] ? esc(top[0].name) : '—'}</div>
+                <div class="text-sm font-black">${top[0] ? top[0].score.toLocaleString('pt-BR') + ' pts' : ''}</div>
+              </div>
+              <!-- 3rd -->
+              <div class="k-glass rounded-t-2xl p-4 flex flex-col justify-end" style="min-height: 120px;">
+                <div class="text-3xl mb-1">🥉</div>
+                <div class="font-black text-sm truncate">${top[2] ? esc(top[2].name) : '—'}</div>
+                <div class="text-xs font-bold text-yellow-200">${top[2] ? top[2].score.toLocaleString('pt-BR') + ' pts' : ''}</div>
+              </div>
+            </div>
+            <div class="flex flex-wrap justify-center gap-3 pt-2">
+              <button id="btn-again" class="k-primary rounded-xl px-7 py-3 text-sm font-black">Jogar Novamente</button>
+              <button id="btn-back-home" class="k-dark rounded-xl px-6 py-3 text-sm font-black">Início</button>
+            </div>
+          </div>
+        `;
+      }
+
+      function render() {
+        const main = document.getElementById('main');
+        const pinBadge = document.getElementById('pin-badge');
+        if (net.role === 'host' || net.role === 'guest') {
+          pinBadge.classList.remove('hidden');
+          pinBadge.textContent = `PIN: ${net.pin}`;
+        } else {
+          pinBadge.classList.add('hidden');
+        }
+        const mi = document.getElementById('mute-icon');
+        if (mi) mi.setAttribute('data-lucide', muted ? 'volume-x' : 'volume-2');
+
+        if (phase === 'home') main.innerHTML = renderHome();
+        else if (phase === 'lobby') main.innerHTML = renderLobby();
+        else if (phase === 'ready') main.innerHTML = renderReady();
+        else if (phase === 'question') main.innerHTML = renderQuestion();
+        else if (phase === 'reveal') main.innerHTML = renderReveal();
+        else if (phase === 'scoreboard') main.innerHTML = renderScoreboard();
+        else if (phase === 'podium') main.innerHTML = renderPodium();
+
+        bind();
+        lucide.createIcons();
+      }
+
+      function bind() {
+        const bh = document.getElementById('btn-host');
+        if (bh) bh.addEventListener('click', () => {
+          config.count = Number(document.getElementById('cfg-count').value);
+          config.timeSec = Number(document.getElementById('cfg-time').value);
+          config.category = document.getElementById('cfg-cat').value;
+          createRoom();
+        });
+        const bs = document.getElementById('btn-solo');
+        if (bs) bs.addEventListener('click', () => {
+          config.count = Number(document.getElementById('cfg-count').value);
+          config.timeSec = Number(document.getElementById('cfg-time').value);
+          config.category = document.getElementById('cfg-cat').value;
+          startSolo();
+        });
+        const bj = document.getElementById('btn-join');
+        if (bj) bj.addEventListener('click', () => {
+          joinRoom(document.getElementById('join-pin').value, document.getElementById('join-name').value);
+        });
+        const cl = document.getElementById('btn-copy-link');
+        if (cl) cl.addEventListener('click', () => copyText(document.getElementById('invite-url').value, 'Link copiado! Mande no grupo da família.'));
+        const cp = document.getElementById('btn-copy-pin');
+        if (cp) cp.addEventListener('click', () => copyText(net.pin, `PIN ${net.pin} copiado!`));
+        const sm = document.getElementById('btn-start-match');
+        if (sm) sm.addEventListener('click', startHostMatch);
+
+        document.querySelectorAll('[data-ans]').forEach(b => b.addEventListener('click', () => {
+          const idx = Number(b.dataset.ans);
+          if (net.role === 'guest') sendGuestAnswer(idx);
+          else if (net.role === 'solo') {
+            const p = match.players[0];
+            p.choice = idx;
+            p.timeMs = Date.now() - match.questionStart;
+            clearT();
+            revealQuestion();
+          }
+        }));
+
+        const nr = document.getElementById('btn-next-reveal');
+        if (nr) nr.addEventListener('click', nextStepFromReveal);
+        const nq = document.getElementById('btn-next-q');
+        if (nq) nq.addEventListener('click', nextQuestionFromBoard);
+        const ag = document.getElementById('btn-again');
+        if (ag) ag.addEventListener('click', () => {
+          if (net.role === 'solo') startSolo();
+          else if (net.role === 'host') startHostMatch();
+          else resetAll();
+        });
+        const back = document.getElementById('btn-back-home');
+        if (back) back.addEventListener('click', resetAll);
+      }
+
+      document.getElementById('btn-home').addEventListener('click', resetAll);
+      document.getElementById('btn-mute').addEventListener('click', () => { muted = !muted; render(); });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
